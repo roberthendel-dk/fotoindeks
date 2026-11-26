@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Global søgning – Fotoindeks</title>
+<link rel="stylesheet" href="styles.css"><script src="app.js" defer></script>
+<style>
+  .res { display:grid; grid-template-columns: 34px 1fr auto; gap:12px; align-items:center; padding:9px 18px; border-bottom:1px solid var(--line-2); }
+  .res.on { background: var(--select); box-shadow: inset 2px 0 0 var(--accent); }
+  .res .why { font-size: 11.5px; color: var(--ink-3); }
+  .res .why mark { background: none; color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 2px; }
+  .res .k { font: 10.5px var(--sans); text-transform: uppercase; letter-spacing:.08em; color: var(--ink-3); }
+</style>
+</head>
+<body>
+<div class="app two">
+  <aside class="side" data-active="overblik"></aside>
+  <main class="col main" aria-hidden="true"><div class="page" style="opacity:.4"><div class="page-head"><div><h1>Overblik</h1></div></div><div class="kpis"><div><b>1.284</b><span>Personer</span></div><div><b>861</b><span>Individuelt</span></div><div><b>247</b><span>Gruppe</span></div><div><b>176</b><span>Ikke bekr.</span></div><div><b>1.731</b><span>Begivenheder</span></div></div></div></main>
+</div>
+<div class="overlay"></div>
+<section class="modal" role="dialog" aria-modal="true" aria-label="Global søgning" style="width:min(760px,94vw)">
+  <div style="padding:12px 14px;border-bottom:1px solid var(--line)">
+    <label class="search" style="height:40px;border:0;background:transparent;padding:0 4px"><svg viewBox="0 0 24 24" style="width:17px;height:17px"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input value="briks" style="font-size:16px" aria-label="Søg"><kbd>Esc</kbd></label>
+    <div class="filters" style="margin-top:6px"><span class="chip on">Alt</span><span class="chip">Personer 2</span><span class="chip">Bands 2</span><span class="chip">Begivenheder 3</span><span class="chip">Arkivlinks 1</span></div>
+  </div>
+  <div style="max-height:62vh;overflow:auto">
+    <div class="muted" style="padding:8px 18px;font-size:12px;border-bottom:1px solid var(--line-2)">Ingen eksakte match på “briks” – viser resultater for <b style="color:var(--ink)">brix</b></div>
+
+    <div class="group-h" style="padding-left:18px">Personer</div>
+    <div class="res on"><div class="av"><div class="ph t4"></div></div><div><div><b>Jonas Brix</b> <span class="st ind" style="margin-left:4px"></span></div><div class="why">Navn: Jonas <mark>Brix</mark> · guitarist · Lavvande, Brix &amp; Bølgen</div></div><div class="meta num muted" style="text-align:right">seneste 2025<br>8 beg.</div></div>
+    <div class="res"><div class="av ini">MB</div><div><div><b>Marie Brixen</b> <span class="st rel" style="margin-left:4px"></span></div><div class="why">Navn: Marie <mark>Brix</mark>en · journalist</div></div><div class="meta num muted" style="text-align:right">ikke bekr.</div></div>
+
+    <div class="group-h" style="padding-left:18px">Bands</div>
+    <div class="res"><div class="av ini">B&amp;B</div><div><div><b>Brix &amp; Bølgen</b></div><div class="why">Bandnavn: <mark>Brix</mark> &amp; Bølgen · 3 medlemmer</div></div><div class="meta num muted" style="text-align:right">2023<br>2 beg.</div></div>
+    <div class="res"><div class="av"><div class="ph wide stage"></div></div><div><div><b>Lavvande</b></div><div class="why">Medlem: Jonas <mark>Brix</mark> (guitar, 2016–)</div></div><div class="meta num muted" style="text-align:right">2025<br>11 beg.</div></div>
+
+    <div class="group-h" style="padding-left:18px">Begivenheder</div>
+    <div class="res"><div class="av ini num">25</div><div><div><b>Nordlys Festival 2025</b></div><div class="why">Deltager: Jonas <mark>Brix</mark> · individuelt fotograferet</div></div><div class="meta num muted">04.07.2025</div></div>
+    <div class="res"><div class="av ini num">23</div><div><div><b>Brix &amp; Bølgen, releasekoncert</b></div><div class="why">Navn · Pakhuset, København</div></div><div class="meta num muted">03.2023</div></div>
+
+    <div class="group-h" style="padding-left:18px">Arkivlinks</div>
+    <div class="res"><div class="av ini">↗</div><div><div><b>Brix &amp; Bølgen – presse</b></div><div class="why">Titel · Jottacloud-mappe · bruges på 4 profiler</div></div><div class="meta num muted">2023</div></div>
+  </div>
+  <div style="padding:8px 14px;border-top:1px solid var(--line);display:flex;gap:16px;font-size:11.5px;color:var(--ink-3)"><span><kbd>↑</kbd> <kbd>↓</kbd> vælg</span><span><kbd>↵</kbd> åbn</span><span><kbd>⇥</kbd> skift gruppe</span><span style="margin-left:auto">Eksakte navnematch vises før relationsmatch</span></div>
+</section>
+</body>
+</html>

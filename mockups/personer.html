@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Personer – Fotoindeks</title>
+<link rel="stylesheet" href="styles.css"><script src="app.js" defer></script>
+</head>
+<body>
+<div class="app">
+  <aside class="side" data-active="personer"></aside>
+
+  <!-- Midterkolonne: søgning, filtre, A–Å, liste -->
+  <section class="col" aria-label="Personliste">
+    <div class="colhead">
+      <h1>Personer <span class="count">1.284</span><span style="margin-left:auto;display:flex;gap:6px"><a class="btn sm" href="bulk.html">Vælg flere</a><button class="btn sm primary" type="button">+ Ny <kbd style="background:transparent;color:inherit;border-color:rgba(255,255,255,.3)">N</kbd></button></span></h1>
+      <label class="search" style="margin-top:10px"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input placeholder="Navn, band, klub, begivenhed …" aria-label="Søg personer"><kbd>/</kbd></label>
+      <div class="filters">
+        <span class="chip on">Sport <span class="x">×</span></span>
+        <span class="chip on">Individuelt fotograferet <span class="x">×</span></span>
+        <span class="chip">+ Filter</span>
+        <span style="margin-left:auto" class="muted">Sortér: <b style="color:var(--ink-2)">Seneste fotografering</b> ▾</span>
+      </div>
+      <nav class="alpha" aria-label="Alfabetisk navigation">
+        <a href="#">A</a><a href="#">B</a><a href="#">C</a><a href="#">D</a><a href="#">E</a><a href="#">F</a><a href="#">G</a><a href="#">H</a><a href="#">I</a><a href="#">J</a><a href="#" class="on">K</a><a href="#">L</a><a href="#">M</a><a href="#">N</a><a href="#">O</a><a href="#">P</a><a class="off">Q</a><a href="#">R</a><a href="#">S</a><a href="#">T</a><a href="#">U</a><a href="#">V</a><a class="off">W</a><a class="off">X</a><a class="off">Y</a><a class="off">Z</a><a href="#">Æ</a><a href="#">Ø</a><a href="#">Å</a><a href="#" style="width:24px">0–9</a>
+      </nav>
+    </div>
+
+    <!-- Hurtig oprettelse, foldet ud -->
+    <form class="panel" style="margin:12px 12px 4px;border-color:var(--ink-3)" onsubmit="return false">
+      <div class="panel-b" style="display:grid;gap:8px">
+        <div class="field" style="margin:0"><label for="qn">Navn</label><input id="qn" class="input" value="Kasper Wind"></div>
+        <div class="note warn" style="font-size:12px">Ligner <b>Kasper Vind</b> · fodboldspiller · Kystby FC <a class="btn sm" href="#" style="margin-left:6px">Åbn eksisterende</a></div>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end">
+          <div class="field" style="margin:0"><label>Kategori</label><input class="input" placeholder="Fx Fodbold"></div>
+          <div class="seg" role="group" aria-label="Status"><button type="button">Individuelt</button><button type="button">I gruppe</button><button type="button" class="on">Ikke bekræftet</button></div>
+        </div>
+        <div class="field" style="margin:0"><label>Arkivlink (valgfrit)</label><input class="input" placeholder="https://jottacloud.com/s/…"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center"><a class="muted" href="#" style="font-size:12px">Indsæt liste med flere navne</a><span style="display:flex;gap:6px"><button class="btn sm ghost" type="button">Annullér</button><button class="btn sm primary" type="submit">Gem <span class="mono" style="opacity:.6">⌘↵</span></button></span></div>
+      </div>
+    </form>
+
+    <ul class="list">
+      <li class="group-h">K</li>
+      <li class="row sel"><div class="av"><div class="ph t4"></div></div><div><div class="nm"><span class="st ind" title="Individuelt fotograferet"></span><span class="t">Kasper Vind</span></div><div class="sub">Fodboldspiller · Kystby FC</div></div><div class="meta">2025<br>9 beg.</div></li>
+      <li class="row"><div class="av"><div class="ph t2"></div></div><div><div class="nm"><span class="st ind"></span><span class="t">Karla Juul Winther</span></div><div class="sub">Håndboldspiller · Herlev Ladies</div></div><div class="meta">2024<br>3 beg.</div></li>
+      <li class="row"><div class="av ini">KN</div><div><div class="nm"><span class="st ind"></span><span class="t">Kenneth Nørgaard</span></div><div class="sub">Træner · Østmarken BK</div></div><div class="meta">2023<br>2 beg.</div></li>
+      <li class="row"><div class="av"><div class="ph t1"></div></div><div><div class="nm"><span class="st ind"></span><span class="t">Kim Aalund</span></div><div class="sub">Cykelrytter · Team Vestkyst</div></div><div class="meta">2022<br>5 beg.</div></li>
+      <li class="row"><div class="av ini">KB</div><div><div class="nm"><span class="st ind"></span><span class="t">Kristoffer Brandt</span></div><div class="sub">Atlet, 400 m</div></div><div class="meta">2019<br>1 beg.</div></li>
+      <li class="group-h">L</li>
+      <li class="row"><div class="av"><div class="ph t5"></div></div><div><div class="nm"><span class="st ind"></span><span class="t">Lasse Mørch</span></div><div class="sub">Motorsport · Rally</div></div><div class="meta">2024<br>4 beg.</div></li>
+      <li class="row"><div class="av ini">LO</div><div><div class="nm"><span class="st ind"></span><span class="t">Line Østergaard</span></div><div class="sub">Tennisspiller</div></div><div class="meta">2021<br>2 beg.</div></li>
+      <li class="row"><div class="av"><div class="ph t2"></div></div><div><div class="nm"><span class="st ind"></span><span class="t">Lukas Berg</span></div><div class="sub">Fodboldspiller · tidl. Kystby FC</div></div><div class="meta">2020<br>6 beg.</div></li>
+    </ul>
+    <div class="legend" style="padding:12px 16px;border-top:1px solid var(--line);margin-top:auto"><span><i class="st ind"></i>Individuelt</span><span><i class="st grp"></i>I gruppe</span><span><i class="st rel"></i>Ikke bekræftet</span><span><i class="st unk"></i>Beg. ukendt</span></div>
+  </section>
+
+  <!-- Højre kolonne: valgt person, fane Overblik -->
+  <main class="col main" aria-label="Detaljer">
+    <header class="detail-head">
+      <div class="ph t4" style="aspect-ratio:1"></div>
+      <div>
+        <div class="muted" style="font-size:11.5px;text-transform:uppercase;letter-spacing:.08em">Sport · Fodbold</div>
+        <h1>Kasper Vind</h1>
+        <div class="aka">Også stavet: Kasper Wind · født 1997 · Danmark</div>
+        <div class="facts"><span><span class="st ind"></span> Individuelt fotograferet</span><span class="vis begraenset">Begrænset i preview</span></div>
+      </div>
+      <div style="display:flex;gap:6px"><button class="btn sm" type="button">Redigér <kbd>E</kbd></button><button class="btn sm" type="button" title="Flere handlinger">⋯</button></div>
+    </header>
+    <nav class="tabs"><a class="on" href="#">Overblik</a><a href="person.html">Begivenheder og billeder <span class="n">9</span></a><a href="#">Relationer <span class="n">3</span></a><a href="#">Arkivlinks <span class="n">4</span></a><a href="#">Noter</a></nav>
+    <div class="stats-strip"><div><b>2017</b><span>Første fotografering</span></div><div><b>2025</b><span>Seneste</span></div><div><b>9</b><span>Begivenheder</span></div><div><b>17</b><span>Udvalgte billeder</span></div></div>
+
+    <div class="section">
+      <div class="section-h"><h2>Klubber og hold</h2><a class="btn sm ghost" href="#">+ Tilknyt</a></div>
+      <table class="t">
+        <thead><tr><th>Organisation</th><th>Rolle</th><th>Periode</th><th>Preview</th></tr></thead>
+        <tbody>
+          <tr><td><b>Kystby FC</b></td><td>Midtbane</td><td class="num">2022 –</td><td><span class="vis synlig">Synlig</span></td></tr>
+          <tr><td><b>Østmarken BK</b> <span class="muted">tidligere</span></td><td>Midtbane</td><td class="num">2015 – 2022</td><td><span class="vis synlig">Synlig</span></td></tr>
+          <tr><td><b>U21-landsholdet</b> <span class="muted">tidligere</span></td><td>Spiller</td><td class="num">2017 – 2019</td><td><span class="vis">Privat</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="section">
+      <div class="section-h"><h2>Seneste begivenheder</h2><a class="muted" href="person.html">Alle 9 →</a></div>
+      <div class="ev"><div class="d">12.10.2025</div><div><div class="t">Kystby FC – Havnestad IF</div><div class="s">Kystby Stadion</div></div><div class="thumbs"><div class="ph t5"></div><div class="ph t4"></div><div class="ph t2"></div></div><div class="act"><span class="cnt">3 / 5</span></div></div>
+      <div class="ev"><div class="d">03.2024</div><div><div class="t">Portræt til sæsonstart</div><div class="s">Kystby FC, presserummet</div></div><div class="thumbs"><div class="ph t1"></div></div><div class="act"><span class="cnt">1 / 5</span></div></div>
+    </div>
+
+    <div class="section">
+      <div class="section-h"><h2>Beskrivelse</h2><span class="vis">Privat</span></div>
+      <p class="muted-2" style="margin:0;max-width:64ch">Midtbanespiller, kendt fra oprykningen med Kystby FC i 2023. Fotograferet til kampe og til klubbens portrætdag.</p>
+    </div>
+  </main>
+</div>
+</body>
+</html>

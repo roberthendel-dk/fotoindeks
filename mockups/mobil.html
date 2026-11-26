@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mobil – Fotoindeks</title>
+<link rel="stylesheet" href="styles.css"><script src="app.js" defer></script>
+</head>
+<body>
+<div class="idx" style="max-width:1260px;padding-bottom:20px">
+  <div style="display:flex;justify-content:space-between;align-items:end;border-bottom:1px solid var(--line);padding-bottom:14px">
+    <div><h1 style="font-size:24px">Mobilversionen</h1><p class="muted" style="margin:0">Søg → person → bandet og tilbage. Trekolonnelayoutet bliver til skærme, man navigerer frem og tilbage mellem.</p></div>
+    <div style="display:flex;gap:8px"><a class="btn sm" href="index.html">← Alle mockups</a><button class="btn sm" type="button" data-theme-toggle>Lys/mørk</button></div>
+  </div>
+</div>
+<div class="phones">
+  <!-- 1: Søgning -->
+  <div>
+    <div class="phone">
+      <div class="notch"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="bar-t"><label class="search" style="flex:1;height:36px"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input value="selma" aria-label="Søg"></label></div>
+      <div class="body">
+        <div class="group-h">Personer</div>
+        <div class="row"><div class="av ini">SK</div><div><div class="nm"><span class="st grp"></span><span class="t">Selma Krogh</span></div><div class="sub">Medlem: Lavvande · bas</div></div><div class="meta">2025</div></div>
+        <div class="row"><div class="av ini">SL</div><div><div class="nm"><span class="st ind"></span><span class="t">Sofie Selmer Lind</span></div><div class="sub">Navn · sangskriver</div></div><div class="meta">2020</div></div>
+        <div class="group-h">Bands</div>
+        <div class="row"><div class="av"><div class="ph wide stage"></div></div><div><div class="nm"><span class="t">Lavvande</span></div><div class="sub">Medlem: Selma Krogh</div></div><div class="meta">2025</div></div>
+        <div class="group-h">Begivenheder</div>
+        <div class="row"><div class="av ini num">25</div><div><div class="nm"><span class="t">Nordlys Festival 2025</span></div><div class="sub">Deltager: Selma Krogh (i gruppe)</div></div><div class="meta">jul</div></div>
+      </div>
+      <div class="tabbar"><a class="on" href="#"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Søg</a><a href="#"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Personer</a><a href="#"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18"/></svg>Begivenh.</a><a href="#"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Ny</a></div>
+    </div>
+    <div class="phone-cap">1 · Søgning finder bandmedlemmet individuelt</div>
+  </div>
+
+  <!-- 2: Personprofil -->
+  <div>
+    <div class="phone">
+      <div class="notch"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="bar-t"><a href="#" class="muted">‹ Søg</a><span style="margin-left:auto" class="btn sm ghost">Redigér</span></div>
+      <div class="body">
+        <div style="padding:14px 16px 10px;display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:center">
+          <div class="av ini" style="width:64px;height:64px;font-size:20px">SK</div>
+          <div><div class="muted" style="font-size:10.5px;text-transform:uppercase;letter-spacing:.08em">Musik · Musikere</div><div class="serif" style="font-size:21px;font-weight:600;line-height:1.1">Selma Krogh</div><div class="muted" style="font-size:12px"><span class="st grp"></span> Fotograferet i gruppe</div></div>
+        </div>
+        <div style="padding:0 16px 10px;font-size:12.5px">Bas i <a href="#"><b>Lavvande ›</b></a> (2019–)</div>
+        <div style="padding:0 16px 10px"><div class="seg" style="width:100%;display:grid;grid-template-columns:1fr 1fr"><button type="button">Egne billeder 0</button><button class="on" type="button">Med Lavvande 4</button></div></div>
+        <div class="ev"><div class="d">04.07.2025 · Med Lavvande</div><div><div class="t">Nordlys Festival 2025</div><div class="s">Strandscenen · Næstved</div></div><div class="thumbs"><div class="ph wide stage"></div><div class="ph wide t4"></div><div class="ph wide t5"></div><div class="ph wide stage"></div><div class="ph wide t4"></div></div><a class="muted" href="#" style="font-size:12px">Bandets billeder · Album ↗</a></div>
+        <div class="ev"><div class="d">16.08.2024 · Med Lavvande</div><div><div class="t">Kystfestival 2024</div><div class="s">Havnescenen · Korsør</div></div><div class="thumbs"><div class="ph wide stage"></div><div class="ph wide t5"></div><div class="ph wide t4"></div></div></div>
+        <div style="padding:12px 16px"><button class="btn" type="button" style="width:100%;justify-content:center">Markér som individuelt fotograferet</button></div>
+      </div>
+      <div class="tabbar"><a class="on" href="#"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Søg</a><a href="#"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Personer</a><a href="#"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18"/></svg>Begivenh.</a><a href="#"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Ny</a></div>
+    </div>
+    <div class="phone-cap">2 · Personprofil: egne billeder og bandets billeder adskilt</div>
+  </div>
+
+  <!-- 3: Hurtig oprettelse -->
+  <div>
+    <div class="phone">
+      <div class="notch"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="bar-t"><a href="#" class="muted">Annullér</a><b style="margin:0 auto">Ny person</b><span class="btn sm primary">Gem</span></div>
+      <div class="body" style="padding:16px">
+        <div class="field"><label>Navn</label><input class="input" style="height:40px;font-size:15px" value="Malthe Riis"></div>
+        <div class="note warn" style="margin-bottom:14px;font-size:12.5px">Ligner <b>Malte Riis</b> · trommer · Lavvande<br><a class="btn sm" href="#" style="margin-top:6px">Åbn eksisterende</a></div>
+        <div class="field"><label>Kategori</label><input class="input" style="height:40px" placeholder="Valgfri"></div>
+        <div class="field"><label>Fotograferingsstatus</label><div class="seg" style="display:grid;grid-template-columns:repeat(3,1fr)"><button type="button" style="height:36px">Individuelt</button><button type="button" style="height:36px">I gruppe</button><button class="on" type="button" style="height:36px">Ikke bekr.</button></div></div>
+        <div class="field"><label>Arkivlink</label><input class="input" style="height:40px" placeholder="Indsæt Jottacloud-link"></div>
+        <p class="muted" style="font-size:12px">Alt andet kan tilføjes senere.</p>
+      </div>
+    </div>
+    <div class="phone-cap">3 · Hurtig oprettelse med dubletadvarsel</div>
+  </div>
+</div>
+</body>
+</html>

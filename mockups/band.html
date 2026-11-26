@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lavvande – Fotoindeks</title>
+<link rel="stylesheet" href="styles.css"><script src="app.js" defer></script>
+</head>
+<body>
+<div class="app">
+  <aside class="side" data-active="bands"></aside>
+
+  <section class="col" aria-label="Bandliste">
+    <div class="colhead">
+      <h1>Bands <span class="count">212</span><span style="margin-left:auto"><button class="btn sm primary" type="button">+ Nyt band</button></span></h1>
+      <label class="search" style="margin-top:10px"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input placeholder="Band eller medlem …" aria-label="Søg bands"><kbd>/</kbd></label>
+      <nav class="alpha" aria-label="Alfabetisk navigation"><a href="#">A</a><a href="#">B</a><a href="#">C</a><a href="#">D</a><a href="#">E</a><a href="#">F</a><a href="#">G</a><a href="#">H</a><a href="#">I</a><a href="#">J</a><a href="#">K</a><a href="#" class="on">L</a><a href="#">M</a><a href="#">N</a><a href="#">O</a><a href="#">P</a><a class="off">Q</a><a href="#">R</a><a href="#">S</a><a href="#">T</a><a href="#">U</a><a href="#">V</a><a class="off">W</a><a class="off">X</a><a class="off">Y</a><a class="off">Z</a><a class="off">Æ</a><a href="#">Ø</a><a class="off">Å</a><a href="#" style="width:24px">0–9</a></nav>
+    </div>
+    <ul class="list">
+      <li class="row"><div class="av ini">LF</div><div><div class="nm"><span class="t">Ladefoged Kvartet</span></div><div class="sub">Jazz · 4 medlemmer</div></div><div class="meta">2019<br>2 beg.</div></li>
+      <li class="row sel"><div class="av"><div class="ph wide stage"></div></div><div><div class="nm"><span class="t">Lavvande</span></div><div class="sub">Indiepop · 4 nuv. · 1 tidl.</div></div><div class="meta">2025<br>11 beg.</div></li>
+      <li class="row"><div class="av"><div class="ph t4"></div></div><div><div class="nm"><span class="t">Lyset Over Mosen</span></div><div class="sub">Folk · 3 medlemmer · opløst 2020</div></div><div class="meta">2018<br>3 beg.</div></li>
+      <li class="row"><div class="av ini">LS</div><div><div class="nm"><span class="t">Lørdagsskolen</span></div><div class="sub">Rock · 5 medlemmer</div></div><div class="meta">2024<br>1 beg.</div></li>
+    </ul>
+  </section>
+
+  <main class="col main" aria-label="Bandprofil">
+    <header class="detail-head">
+      <div class="ph wide stage" style="aspect-ratio:1"></div>
+      <div>
+        <div class="muted" style="font-size:11.5px;text-transform:uppercase;letter-spacing:.08em">Musik · Bands</div>
+        <h1>Lavvande</h1>
+        <div class="aka">Indiepop · Danmark · dannet 2016 · tidligere navn: Lavvande &amp; Co.</div>
+        <div class="facts"><span>11 begivenheder</span><span>19 bandbilleder</span><span class="vis synlig">Synlig i preview</span></div>
+      </div>
+      <div style="display:flex;gap:6px"><button class="btn sm accent" type="button">Registrér koncert</button><button class="btn sm" type="button">Redigér</button></div>
+    </header>
+    <nav class="tabs"><a class="on" href="#">Overblik</a><a href="#">Begivenheder og billeder <span class="n">11</span></a><a href="#">Arkivlinks <span class="n">7</span></a><a href="#">Noter</a></nav>
+
+    <div class="section">
+      <div class="section-h"><h2>Medlemmer</h2><span style="display:flex;gap:6px"><button class="btn sm ghost" type="button">+ Eksisterende person</button><button class="btn sm ghost" type="button">+ Ny person</button></span></div>
+      <table class="t">
+        <thead><tr><th style="width:24px"></th><th>Navn</th><th>Rolle / instrument</th><th>Periode</th><th class="r">Egne billeder</th><th>Fotograferet</th><th>Preview</th></tr></thead>
+        <tbody>
+          <tr><td><span class="st ind"></span></td><td><a href="person.html"><b>Ida Marstrand</b></a> <span class="muted">· også solo</span></td><td>Vokal, keys</td><td class="num">2016 –</td><td class="r num">23</td><td>Individuelt</td><td><span class="vis synlig">Synlig</span></td></tr>
+          <tr><td><span class="st ind"></span></td><td><a href="#"><b>Jonas Brix</b></a> <span class="muted">· også Brix &amp; Bølgen</span></td><td>Guitar</td><td class="num">2016 –</td><td class="r num">9</td><td>Individuelt</td><td><span class="vis synlig">Synlig</span></td></tr>
+          <tr><td><span class="st grp"></span></td><td><a href="#"><b>Selma Krogh</b></a></td><td>Bas</td><td class="num">2019 –</td><td class="r num muted">0</td><td class="muted">Kun med bandet</td><td><span class="vis begraenset">Begrænset</span></td></tr>
+          <tr><td><span class="st rel"></span></td><td><a href="#"><b>Malte Riis</b></a></td><td>Trommer</td><td class="num">2021 –</td><td class="r num muted">0</td><td class="muted">Ikke bekræftet</td><td><span class="vis">Privat</span></td></tr>
+          <tr><td colspan="7" style="padding-top:16px;font:600 11px var(--sans);text-transform:uppercase;letter-spacing:.1em;color:var(--ink-3);background:transparent">Tidligere medlemmer</td></tr>
+
+          <tr><td><span class="st grp"></span></td><td><a href="#"><b>Anton Dahl</b></a></td><td>Trommer</td><td class="num">2016 – 2021</td><td class="r num muted">0</td><td class="muted">Kun med bandet</td><td><span class="vis">Privat</span></td></tr>
+          <tr><td></td><td><a href="#"><b>Jonas Brix</b></a> <span class="muted">· 1. periode</span></td><td>Bas</td><td class="num">2016 – 2018</td><td></td><td class="muted">Skiftede til guitar</td><td></td></tr>
+        </tbody>
+      </table>
+      <p class="muted" style="font-size:12px;margin:8px 0 0">At bandet er fotograferet, gør ikke automatisk medlemmerne individuelt fotograferede. Markér dem på den enkelte begivenhed.</p>
+    </div>
+
+    <div class="section">
+      <div class="section-h"><h2>Fotograferede begivenheder</h2><a class="muted" href="#">Alle 11 →</a></div>
+      <article class="ev">
+        <div class="d">04.07.2025</div>
+        <div><div class="t"><a href="begivenhed.html">Nordlys Festival 2025</a></div><div class="s">Strandscenen · Næstved</div>
+          <div class="rel"><span class="ctx">Individuelt: <a href="person.html"><b>Ida</b></a> (3), <b>Jonas</b> (5)</span></div></div>
+        <div class="thumbs"><div class="ph wide stage"></div><div class="ph wide t4"></div><div class="ph wide t5"></div><div class="ph wide stage"></div><div class="ph wide t4"></div></div>
+        <div class="act"><span class="cnt full">5 / 5</span><a class="btn sm" href="#">Album ↗</a></div>
+      </article>
+      <article class="ev">
+        <div class="d">16.08.2024</div>
+        <div><div class="t">Kystfestival 2024</div><div class="s">Havnescenen · Korsør</div></div>
+        <div class="thumbs"><div class="ph wide stage"></div><div class="ph wide t5"></div><div class="ph wide t4"></div><div class="ph empty">+</div><div class="ph empty">+</div></div>
+        <div class="act"><span class="cnt">3 / 5</span><a class="btn sm" href="#">Album ↗</a></div>
+      </article>
+    </div>
+  </main>
+</div>
+</body>
+</html>

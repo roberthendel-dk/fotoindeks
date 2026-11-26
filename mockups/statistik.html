@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Statistik – Fotoindeks</title>
+<link rel="stylesheet" href="styles.css"><script src="app.js" defer></script>
+<style>
+  .cols { display:grid; grid-template-columns: repeat(16, 1fr); gap:6px; align-items:end; height:170px; padding-top:8px; border-bottom:1px solid var(--line); }
+  .cols div { display:grid; gap:2px; align-content:end; height:100%; }
+  .cols i { display:block; background: var(--ink-2); }
+  .cols i.b { background: var(--ph-3); }
+  .yrs { display:grid; grid-template-columns: repeat(16, 1fr); gap:6px; font: 10.5px var(--mono); color: var(--ink-3); text-align:center; margin-top:4px; }
+  .key { display:inline-flex; align-items:center; gap:5px; font-size:11.5px; color:var(--ink-3); margin-right:12px; }
+  .key i { width:10px; height:10px; display:inline-block; }
+</style>
+</head>
+<body>
+<div class="app two">
+  <aside class="side" data-active="statistik"></aside>
+  <main class="col main">
+    <div class="page">
+      <div class="page-head">
+        <div><h1>Statistik</h1><p>Hele arkivet · beregnet 26.11.2026 14:10</p></div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <select class="input" style="width:auto;height:28px"><option>Periode: alle år</option><option>2025</option><option>Sidste 5 år</option></select>
+          <select class="input" style="width:auto;height:28px"><option>Alle kategorier</option><option>Musik</option><option>Sport</option></select>
+          <input class="input" style="width:170px;height:28px" placeholder="Person, band, begivenhed">
+          <button class="btn sm" type="button">Eksportér</button>
+        </div>
+      </div>
+
+      <div class="kpis">
+        <div><b>1.284</b><span>Registrerede personer</span><small>alle statusser</small></div>
+        <div><b>1.108</b><span>Unikke fotograferede</span><small>individuelt eller i gruppe</small></div>
+        <div><b>861</b><span>Individuelt fotograferede</span></div>
+        <div><b>164</b><span>Fotograferede bands</span><small>af 212 registrerede</small></div>
+        <div><b>402</b><span>Synlige i preview</span><small>personer, bands og beg.</small></div>
+      </div>
+
+      <section class="panel" style="margin-bottom:16px">
+        <div class="panel-h"><h3>Begivenheder og nye fotograferede personer pr. år</h3><span><span class="key"><i style="background:var(--ink-2)"></i>Begivenheder</span><span class="key"><i style="background:var(--ph-3)"></i>Nye personer</span></span></div>
+        <div class="panel-b">
+          <div class="cols" aria-label="Søjlediagram">
+            <div><i style="height:12%"></i><i class="b" style="height:8%"></i></div>
+            <div><i style="height:18%"></i><i class="b" style="height:12%"></i></div>
+            <div><i style="height:22%"></i><i class="b" style="height:16%"></i></div>
+            <div><i style="height:28%"></i><i class="b" style="height:18%"></i></div>
+            <div><i style="height:35%"></i><i class="b" style="height:21%"></i></div>
+            <div><i style="height:31%"></i><i class="b" style="height:17%"></i></div>
+            <div><i style="height:40%"></i><i class="b" style="height:24%"></i></div>
+            <div><i style="height:44%"></i><i class="b" style="height:22%"></i></div>
+            <div><i style="height:38%"></i><i class="b" style="height:19%"></i></div>
+            <div><i style="height:14%"></i><i class="b" style="height:6%"></i></div>
+            <div><i style="height:20%"></i><i class="b" style="height:9%"></i></div>
+            <div><i style="height:46%"></i><i class="b" style="height:21%"></i></div>
+            <div><i style="height:52%"></i><i class="b" style="height:22%"></i></div>
+            <div><i style="height:49%"></i><i class="b" style="height:18%"></i></div>
+            <div><i style="height:55%"></i><i class="b" style="height:20%"></i></div>
+            <div><i style="height:30%"></i><i class="b" style="height:11%"></i></div>
+          </div>
+          <div class="yrs"><span>2011</span><span>12</span><span>13</span><span>14</span><span>15</span><span>16</span><span>17</span><span>18</span><span>19</span><span>20</span><span>21</span><span>22</span><span>23</span><span>24</span><span>25</span><span>26</span></div>
+          <div class="muted" style="font-size:11.5px;margin-top:8px">142 begivenheder uden kendt år er ikke med i diagrammet.</div>
+        </div>
+      </section>
+
+      <div class="grid3">
+        <section class="panel">
+          <div class="panel-h"><h3>Fotograferede personer pr. kategori</h3></div>
+          <div class="panel-b hbars">
+            <div class="lbl">Musik<div class="bar"><i style="width:100%"></i></div></div><span class="num">512</span>
+            <div class="lbl">Sport<div class="bar"><i style="width:48%"></i></div></div><span class="num">246</span>
+            <div class="lbl">Politik<div class="bar"><i style="width:31%"></i></div></div><span class="num">158</span>
+            <div class="lbl">Kultur<div class="bar"><i style="width:27%"></i></div></div><span class="num">139</span>
+            <div class="lbl">Samfund og erhverv<div class="bar"><i style="width:14%"></i></div></div><span class="num">73</span>
+          </div>
+          <div class="panel-b muted" style="font-size:11.5px;padding-top:0">En person med flere kategorier tælles i hver kategori, men kun én gang i totalen.</div>
+        </section>
+        <section class="panel">
+          <div class="panel-h"><h3>Mest fotograferede</h3><div class="seg"><button class="on" type="button">Personer</button><button type="button">Bands</button><button type="button">Serier</button></div></div>
+          <table class="t"><tbody>
+            <tr><td class="num muted">1</td><td><b>Ida Marstrand</b></td><td class="r num">14 beg.</td></tr>
+            <tr><td class="num muted">2</td><td><b>Hanne Overgaard</b></td><td class="r num">12 beg.</td></tr>
+            <tr><td class="num muted">3</td><td><b>Kasper Vind</b></td><td class="r num">9 beg.</td></tr>
+            <tr><td class="num muted">4</td><td><b>Signe Vestergaard</b></td><td class="r num">9 beg.</td></tr>
+            <tr><td class="num muted">5</td><td><b>Jonas Brix</b></td><td class="r num">8 beg.</td></tr>
+          </tbody></table>
+        </section>
+        <section class="panel">
+          <div class="panel-h"><h3>Billeder og links</h3></div>
+          <table class="t"><tbody>
+            <tr><td>Personer med udvalgte billeder</td><td class="r num">688</td></tr>
+            <tr><td>Personer uden billeder</td><td class="r num">596</td></tr>
+            <tr><td>Personer med arkivlinks</td><td class="r num">1.022</td></tr>
+            <tr><td>Personer uden arkivlinks</td><td class="r num">262</td></tr>
+            <tr><td>Udvalgte billeder i alt</td><td class="r num">3.962</td></tr>
+            <tr><td>Fotograferinger</td><td class="r num">2.418</td></tr>
+          </tbody></table>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

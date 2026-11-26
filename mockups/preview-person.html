@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ida Marstrand – Fotoarkiv</title>
+<link rel="stylesheet" href="styles.css"><script src="app.js" defer></script>
+<style>
+  .pv-ev { display:grid; grid-template-columns: 110px 1fr; gap: 24px; padding: 20px 0; border-bottom: 1px solid var(--line); }
+  .pv-ev .d { font: 12px/1.4 var(--mono); color: var(--ink-3); }
+  .pv-ev h3 { font: 600 17px var(--serif); margin: 0 0 2px; }
+  .pv-ev .s { color: var(--ink-3); font-size: 12.5px; margin-bottom: 12px; }
+  .pv-imgs { display:grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .pv-imgs.n1 { grid-template-columns: minmax(0, 420px); }
+  .pv-imgs.n3 { grid-template-columns: repeat(3, 1fr); max-width: 72%; }
+</style>
+</head>
+<body class="pv">
+<header class="pv-top"><div class="in">
+  <div class="logo">Robert Hendel <small>FOTOARKIV</small></div>
+  <nav><a href="preview-liste.html">← Arkiv</a><a href="#">Bands</a><a href="#">Kontakt</a><button class="btn sm ghost" type="button" data-theme-toggle>Lys/mørk</button></nav>
+</div></header>
+<main class="pv-main">
+  <section style="display:grid;grid-template-columns:240px 1fr;gap:36px;padding-bottom:26px;border-bottom:1px solid var(--line)">
+    <div class="ph t2 port"></div>
+    <div style="align-self:end">
+      <div class="muted" style="font-size:11.5px;text-transform:uppercase;letter-spacing:.1em">Musik · Sangere · Sangskrivere</div>
+      <h1 style="font:600 40px/1.05 var(--serif);margin:6px 0 10px;letter-spacing:-.015em">Ida Marstrand</h1>
+      <p style="max-width:58ch;color:var(--ink-2);margin:0 0 14px">Sanger og sangskriver, forsanger i Lavvande siden 2016 og solist siden 2021. Fotograferet til koncerter, festivaler og portrætsessioner.</p>
+      <div class="facts" style="margin:0">
+        <span><b>Band</b><a href="#">Lavvande</a> (2016–)</span>
+        <span><b>Fotograferet</b>2016–2025</span>
+        <span><b>Begivenheder</b>14</span>
+      </div>
+      <div style="margin-top:16px;display:flex;gap:8px"><a class="btn primary" href="#">Kontakt fotografen</a><a class="btn" href="#">Album: Nordlys 2025 ↗</a></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="pv-ev">
+      <div class="d">4. juli 2025</div>
+      <div><h3>Nordlys Festival 2025</h3><div class="s">Strandscenen, Næstved · med Lavvande</div>
+        <div class="pv-imgs n3"><div class="ph stage"></div><div class="ph t4"></div><div class="ph t5"></div></div></div>
+    </div>
+    <div class="pv-ev">
+      <div class="d">22. marts 2025</div>
+      <div><h3>Portræt til albumudgivelse</h3><div class="s">Studie, København</div>
+        <div class="pv-imgs"><div class="ph t1"></div><div class="ph t2"></div><div class="ph t1"></div><div class="ph t2"></div><div class="ph t1"></div></div></div>
+    </div>
+    <div class="pv-ev">
+      <div class="d">2024</div>
+      <div><h3>Byens Kulturpris</h3><div class="s">Rådhushallen</div>
+        <div class="pv-imgs n1"><div class="ph t4"></div></div></div>
+    </div>
+    <div class="pv-ev">
+      <div class="d">17. nov 2023</div>
+      <div><h3>Lavvande – udsolgt koncert</h3><div class="s">Pakhuset, København · ingen billeder vist</div></div>
+    </div>
+  </section>
+
+  <p class="muted" style="font-size:12px;margin-top:16px">Tomme billedpladser, interne noter, private links og private medlemmer sendes aldrig til denne side, heller ikke skjult i koden.</p>
+  <footer class="pv-foot"><span>© Robert Hendel</span><a href="#">kontakt@eksempel.dk</a></footer>
+</main>
+</body>
+</html>

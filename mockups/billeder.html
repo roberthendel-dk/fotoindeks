@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Billedlinks – Fotoindeks</title>
+<link rel="stylesheet" href="styles.css"><script src="app.js" defer></script>
+<style>
+  .slot { display:grid; grid-template-columns: 18px 132px 1fr; gap:14px; padding:14px 0; border-bottom:1px solid var(--line-2); align-items:start; }
+  .grip { color: var(--ink-4); cursor: grab; font-size: 14px; line-height: 1; padding-top: 34px; user-select:none; }
+  .slot .ph { width:132px; }
+  .slot-f { display:grid; grid-template-columns: 1fr 1fr; gap:8px 10px; }
+  .slot-f .full { grid-column: 1 / -1; }
+  .slot-f .field { margin:0; }
+  .persons { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .ok-txt { color: var(--ok); font-size: 11.5px; } .err-txt { color: var(--err); font-size: 11.5px; }
+</style>
+</head>
+<body>
+<div class="app two">
+  <aside class="side" data-active="personer"></aside>
+  <main class="col main" aria-hidden="true">
+    <div class="page" style="opacity:.5">
+      <div class="page-head"><div><h1>Ida Marstrand</h1><p>Begivenheder og billeder</p></div></div>
+      <div class="ev"><div class="d">04.07.2025</div><div><div class="t">Nordlys Festival 2025</div></div><div class="thumbs"><div class="ph stage"></div><div class="ph t4"></div><div class="ph t5"></div><div class="ph empty">+</div><div class="ph empty">+</div></div><div></div></div>
+    </div>
+  </main>
+</div>
+
+<div class="overlay"></div>
+<section class="drawer" role="dialog" aria-modal="true" aria-labelledby="dh">
+  <div class="drawer-h">
+    <div>
+      <h2 id="dh">Udvalgte billeder · Ida Marstrand</h2>
+      <div class="muted" style="font-size:12px;margin-top:2px">Nordlys Festival 2025 · fotografering: Lavvande, Strandscenen</div>
+    </div>
+    <div style="display:flex;gap:12px;align-items:center"><span class="counter">4 / 5</span><button class="btn sm ghost" type="button" aria-label="Luk">✕</button></div>
+  </div>
+
+  <div class="drawer-b">
+    <div class="note" style="margin-bottom:14px">Grænsen er fem billeder pr. person pr. begivenhed, uanset hvor mange fotograferinger begivenheden har. Et billede med flere personer tæller hos hver af dem.</div>
+
+    <div class="slot">
+      <div class="grip" title="Træk for at ændre rækkefølge">⋮⋮</div>
+      <div><div class="ph stage"><span class="star">★ Primær</span></div><div class="ok-txt" style="margin-top:4px">✓ Vises korrekt</div></div>
+      <div class="slot-f">
+        <div class="field full"><label>Billedadresse</label><input class="input mono" value="https://content.jottacloud.com/s/0a91…/IMG_4821.jpg"></div>
+        <div class="field"><label>Thumbnail-adresse</label><input class="input mono" value="https://content.jottacloud.com/s/0a91…/thumb"></div>
+        <div class="field"><label>Original (valgfri)</label><input class="input mono" placeholder="—"></div>
+        <div class="field full"><label>Billedtekst</label><input class="input" value="Ida Marstrand, Strandscenen, fredag aften"></div>
+        <div class="field full"><label>Personer og bands på billedet</label>
+          <div class="persons"><span class="chip on">Ida Marstrand <span class="mono muted">4/5</span></span><span class="chip on">Lavvande <span class="mono muted">5/5</span></span><span class="chip">+ Markér</span><span style="margin-left:auto" class="vis synlig">Synlig</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="slot">
+      <div class="grip">⋮⋮</div>
+      <div><div class="ph t4"></div><div class="ok-txt" style="margin-top:4px">✓ Vises korrekt</div></div>
+      <div class="slot-f">
+        <div class="field full"><label>Billedadresse</label><input class="input mono" value="https://content.jottacloud.com/s/0a91…/IMG_4877.jpg"></div>
+        <div class="field full"><label>Personer og bands på billedet</label>
+          <div class="persons"><span class="chip on">Ida Marstrand <span class="mono muted">4/5</span></span><span class="chip">+ Markér</span><button class="btn sm ghost" type="button" style="margin-left:auto">Gør til primær</button><span class="vis synlig">Synlig</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="slot">
+      <div class="grip">⋮⋮</div>
+      <div><div class="ph t5"></div><div class="ok-txt" style="margin-top:4px">✓ Vises korrekt</div></div>
+      <div class="slot-f">
+        <div class="field full"><label>Billedadresse</label><input class="input mono" value="https://content.jottacloud.com/s/0a91…/IMG_4902.jpg"></div>
+        <div class="field full"><label>Personer og bands på billedet</label>
+          <div class="persons"><span class="chip on">Ida Marstrand <span class="mono muted">4/5</span></span><span class="chip on">Selma Krogh <span class="mono muted">1/5</span></span><span class="chip" style="border-color:var(--err);color:var(--err)">Jonas Brix · 5/5 – fuld</span><span class="chip">+ Markér</span></div>
+          <div class="inline-msg" style="margin-top:6px">Jonas Brix har allerede 5 billeder fra Nordlys Festival 2025. Fjern et af hans billeder først.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="slot">
+      <div class="grip">⋮⋮</div>
+      <div><div class="ph broken"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="1"/><circle cx="12" cy="13" r="4"/><path d="M3 3l18 18"/></svg></div><div class="err-txt" style="margin-top:4px">✕ Kan ikke vises</div></div>
+      <div class="slot-f">
+        <div class="field full"><label>Billedadresse</label><input class="input mono" value="https://www.jottacloud.com/s/0a91…/IMG_4950.jpg"></div>
+        <div class="note warn full" style="font-size:12px">Adressen bruger <span class="mono">www.jottacloud.com</span>, som Jottacloud er ved at udfase til direkte links. <a href="#">Prøv med content.jottacloud.com</a> · <a href="#">Test igen</a></div>
+      </div>
+    </div>
+
+    <div class="slot" style="grid-template-columns:18px 132px 1fr;border-bottom:0">
+      <div></div>
+      <div class="ph empty">+</div>
+      <div style="display:grid;gap:8px">
+        <div class="field" style="margin:0"><label>Tilføj det 5. billede – indsæt adresse</label><input class="input" placeholder="https://…"></div>
+        <div class="muted" style="font-size:12px">eller <a href="#"><b>genbrug et registreret billede</b></a> fra samme begivenhed (14 tilgængelige, fx bandbilleder)</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="drawer-f">
+    <span class="muted" style="font-size:12px">Alle ændringer gemmes samlet. Fejler en regel, gemmes intet.</span>
+    <span style="display:flex;gap:8px"><button class="btn" type="button">Annullér</button><button class="btn primary" type="button">Gem billeder</button></span>
+  </div>
+</section>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Import – Fotoindeks</title>
+<link rel="stylesheet" href="styles.css"><script src="app.js" defer></script>
+<style>
+  .steps { display:flex; gap:0; margin-bottom:18px; border:1px solid var(--line); border-radius:var(--r); background:var(--panel); }
+  .steps div { flex:1; padding:9px 14px; border-right:1px solid var(--line); font-size:12.5px; color:var(--ink-3); }
+  .steps div:last-child { border-right:0; }
+  .steps div b { font: 11px var(--mono); margin-right:6px; }
+  .steps div.done { color: var(--ink-2); } .steps div.on { color: var(--ink); font-weight:600; box-shadow: inset 0 -2px 0 var(--ink); }
+  .map td:first-child { font-family: var(--mono); font-size: 12px; }
+  .issue { display:inline-flex; gap:4px; align-items:center; font-size:11.5px; padding:0 6px; border-radius:2px; border:1px solid currentColor; white-space:nowrap; }
+  .issue.w { color: var(--warn); } .issue.e { color: var(--err); } .issue.o { color: var(--ok); }
+</style>
+</head>
+<body>
+<div class="app two">
+  <aside class="side" data-active="import"></aside>
+  <main class="col main">
+    <div class="page">
+      <div class="page-head">
+        <div><h1>Import fra Excel/CSV</h1><p><span class="mono">fotoregister_gammel.xlsx</span> · fane “Personer” · 418 rækker · læst i din browser</p></div>
+        <div style="display:flex;gap:6px"><a class="btn sm" href="#">Hent importskabelon</a><a class="btn sm" href="#">Tidligere importer</a></div>
+      </div>
+
+      <div class="steps"><div class="done"><b>1</b>Fil</div><div class="done"><b>2</b>Kolonner</div><div class="on"><b>3</b>Forhåndsvisning</div><div><b>4</b>Gennemfør</div></div>
+
+      <div class="grid2" style="grid-template-columns: 330px 1fr; align-items:start">
+        <section class="panel">
+          <div class="panel-h"><h3>Kolonnematch</h3><a class="muted" href="#" style="font-size:12px">Redigér</a></div>
+          <table class="t map">
+            <tbody>
+              <tr><td>Navn</td><td>→ Visningsnavn</td></tr>
+              <tr><td>Kunstnernavn</td><td>→ Kunstnernavn</td></tr>
+              <tr><td>Kategori</td><td>→ Kategorier <span class="muted">(split på “;”)</span></td></tr>
+              <tr><td>Band</td><td>→ Bandmedlemskab</td></tr>
+              <tr><td>Født</td><td>→ Fødselsår/-dato</td></tr>
+              <tr><td>Jotta</td><td>→ Arkivlink (URL)</td></tr>
+              <tr><td>Fotograferet?</td><td>→ Status <span class="muted">(ja=individuel)</span></td></tr>
+              <tr><td>Bemærk</td><td>→ Interne noter</td></tr>
+              <tr><td class="muted">Kolonne I</td><td class="muted">ignoreres</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section>
+          <div class="kpis" style="grid-template-columns:repeat(5,1fr);margin-bottom:12px">
+            <div><b>371</b><span>Nye</span></div>
+            <div><b>22</b><span>Mulige dubletter</span></div>
+            <div><b>9</b><span>Konflikter</span></div>
+            <div><b>11</b><span>Ugyldige værdier</span></div>
+            <div><b>5</b><span>Ukendte kategorier</span></div>
+          </div>
+          <div class="filters" style="margin:0 0 8px"><span class="chip">Alle 418</span><span class="chip on">Kræver valg 47</span><span class="chip">Klar 371</span></div>
+          <table class="t">
+            <thead><tr><th class="num">Række</th><th>Navn</th><th>Fund</th><th>Handling</th></tr></thead>
+            <tbody>
+              <tr><td class="num muted">14</td><td><b>Ida Marstrand</b><div class="muted">Sanger · Lavvande</div></td><td><span class="issue w">Dublet 100 %</span> <span class="muted" style="font-size:11.5px">findes som Ida Marstrand</span></td><td><select class="input" style="height:26px"><option>Flet nye felter ind (ingen overskrivning)</option><option>Spring over</option><option>Opret alligevel</option></select></td></tr>
+              <tr><td class="num muted">27</td><td><b>Kasper Wind</b><div class="muted">Fodbold</div></td><td><span class="issue w">Mulig dublet 91 %</span> <span class="muted" style="font-size:11.5px">Kasper Vind</span></td><td><select class="input" style="height:26px"><option>Vælg …</option><option>Samme person – flet</option><option>Ny person</option></select></td></tr>
+              <tr><td class="num muted">33</td><td><b>Hanne Overgaard</b></td><td><span class="issue e">Konflikt</span> <span class="muted" style="font-size:11.5px">fødselsår 1975 ≠ 1974 i databasen</span></td><td><select class="input" style="height:26px"><option>Behold databasens værdi</option><option>Brug filens værdi</option></select></td></tr>
+              <tr><td class="num muted">58</td><td><b>Theo Lund</b></td><td><span class="issue e">Ugyldig dato</span> <span class="muted" style="font-size:11.5px">“31-02-1988”</span></td><td><select class="input" style="height:26px"><option>Gem kun år (1988)</option><option>Udelad dato</option></select></td></tr>
+              <tr><td class="num muted">71</td><td><b>Ruth Ahlgren</b></td><td><span class="issue e">Ugyldigt link</span> <span class="muted mono" style="font-size:11px">jottacloud/s/…</span></td><td><select class="input" style="height:26px"><option>Importér uden link</option><option>Spring rækken over</option></select></td></tr>
+              <tr><td class="num muted">90</td><td><b>Nanna Fiil</b></td><td><span class="issue w">Ukendt kategori</span> <span class="muted" style="font-size:11.5px">“Beachhåndbold”</span></td><td><select class="input" style="height:26px"><option>Opret under Sport</option><option>Brug “Håndbold”</option><option>Udelad kategori</option></select></td></tr>
+              <tr><td class="num muted">102</td><td><b>Lavvande-fotos 2016</b></td><td><span class="issue w">Billedgrænse</span> <span class="muted" style="font-size:11.5px">7 billeder til én begivenhed</span></td><td><select class="input" style="height:26px"><option>Vælg 5 senere</option><option>Importér de første 5</option></select></td></tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">
+        <span class="muted" style="font-size:12px">Intet bliver overskrevet uden dit valg. Importen køres i bidder på 200 rækker · ≈ 4.100 rækker skrives (dagsgrænse 100.000).</span>
+        <span style="display:flex;gap:8px"><button class="btn" type="button">Tilbage</button><button class="btn primary" type="button" disabled>Importér 418 rækker · 47 mangler valg</button></span>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>
