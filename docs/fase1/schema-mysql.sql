@@ -6,7 +6,8 @@
 -- Konventioner:
 --   id          BIGINT UNSIGNED AUTO_INCREMENT  (intern nøgle)
 --   uid         CHAR(26)  ULID, UNIQUE          (stabil, ikke-gætbar – URL'er, eksport, backup, billedfilnavne)
---   visibility  'privat' (kun admin) | 'ikke_offentlig' (godkendte brugere) | 'offentlig' (alle)  – standard privat
+--   visibility  'ikke_offentlig' (ingen udenfor administrationen) | 'godkendte' (kun godkendte brugere) | 'offentlig' (alle)
+--               – standard ikke_offentlig
 --   Effektiv synlighed = den mest begrænsende af posten selv og de poster, den forbinder (relationer, billeder).
 --   usikre datoer: *_year, *_month, *_day + sort_date CHAR(10) 'YYYY-MM-DD' med 00 for ukendt
 --   soft delete: deleted_at (papirkurv)
@@ -85,11 +86,16 @@ CREATE TABLE {p}persons (
   first_photo_date    CHAR(10) NULL, last_photo_date CHAR(10) NULL,
   event_count         INT UNSIGNED NOT NULL DEFAULT 0,
   image_count         INT UNSIGNED NOT NULL DEFAULT 0,
+  -- Samme tal set udefra. Beregnes kun af det, perspektivet må se, så ikke-offentlige begivenheder aldrig skinner igennem.
+  pub_event_count     INT UNSIGNED NOT NULL DEFAULT 0, pub_image_count INT UNSIGNED NOT NULL DEFAULT 0,
+  pub_first_photo_date CHAR(10) NULL, pub_last_photo_date CHAR(10) NULL, pub_status ENUM('individuel','gruppe','relateret','ukendt_begivenhed') NULL,
+  gk_event_count      INT UNSIGNED NOT NULL DEFAULT 0, gk_image_count INT UNSIGNED NOT NULL DEFAULT 0,
+  gk_first_photo_date CHAR(10) NULL, gk_last_photo_date CHAR(10) NULL, gk_status ENUM('individuel','gruppe','relateret','ukendt_begivenhed') NULL,
   primary_image_id    BIGINT UNSIGNED NULL,
   image_limit         INT UNSIGNED NULL,                  -- niveau 2 i grænsen; se image_limit_mode
   image_limit_mode    ENUM('arv','tal','ubegraenset') NOT NULL DEFAULT 'arv',
   basic_only          TINYINT(1) NOT NULL DEFAULT 0,   -- vis kun navn, kategori, profession og land
-  visibility          ENUM('privat','ikke_offentlig','offentlig') NOT NULL DEFAULT 'privat',
+  visibility          ENUM('ikke_offentlig','godkendte','offentlig') NOT NULL DEFAULT 'ikke_offentlig',
   created_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   deleted_at          DATETIME NULL,
@@ -115,7 +121,7 @@ CREATE TABLE {p}person_nationalities (
 CREATE TABLE {p}person_external_links (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, person_id BIGINT UNSIGNED NOT NULL,
   label VARCHAR(120) NULL, url VARCHAR(2048) NOT NULL, sort_order INT NOT NULL DEFAULT 0,
-  visibility ENUM('privat','ikke_offentlig','offentlig') NOT NULL DEFAULT 'privat',
+  visibility ENUM('ikke_offentlig','godkendte','offentlig') NOT NULL DEFAULT 'ikke_offentlig',
   PRIMARY KEY (id), KEY k_person (person_id),
   CONSTRAINT fk_pel_person FOREIGN KEY (person_id) REFERENCES {p}persons(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -127,10 +133,12 @@ CREATE TABLE {p}bands (
   genre VARCHAR(120) NULL, country_code CHAR(2) NULL, founded_year SMALLINT NULL, dissolved_year SMALLINT NULL,
   description_public TEXT NULL, description_visible TINYINT(1) NOT NULL DEFAULT 0, notes_internal TEXT NULL,
   event_count INT UNSIGNED NOT NULL DEFAULT 0, image_count INT UNSIGNED NOT NULL DEFAULT 0,
+  pub_event_count INT UNSIGNED NOT NULL DEFAULT 0, pub_image_count INT UNSIGNED NOT NULL DEFAULT 0,
+  gk_event_count INT UNSIGNED NOT NULL DEFAULT 0, gk_image_count INT UNSIGNED NOT NULL DEFAULT 0,
   primary_image_id BIGINT UNSIGNED NULL,
   image_limit INT UNSIGNED NULL, image_limit_mode ENUM('arv','tal','ubegraenset') NOT NULL DEFAULT 'arv',
   basic_only TINYINT(1) NOT NULL DEFAULT 0,
-  visibility ENUM('privat','ikke_offentlig','offentlig') NOT NULL DEFAULT 'privat',
+  visibility ENUM('ikke_offentlig','godkendte','offentlig') NOT NULL DEFAULT 'ikke_offentlig',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   deleted_at DATETIME NULL,
@@ -153,7 +161,7 @@ CREATE TABLE {p}band_memberships (
   start_year SMALLINT NULL, start_month TINYINT NULL, start_day TINYINT NULL,
   end_year SMALLINT NULL, end_month TINYINT NULL, end_day TINYINT NULL,
   is_current TINYINT(1) NOT NULL DEFAULT 1, notes TEXT NULL,
-  visibility ENUM('privat','ikke_offentlig','offentlig') NOT NULL DEFAULT 'privat',
+  visibility ENUM('ikke_offentlig','godkendte','offentlig') NOT NULL DEFAULT 'ikke_offentlig',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id), KEY k_band (band_id), KEY k_person (person_id),
@@ -168,7 +176,7 @@ CREATE TABLE {p}organizations (
   type_id BIGINT UNSIGNED NULL, country_code CHAR(2) NULL, city VARCHAR(120) NULL,
   description_public TEXT NULL, description_visible TINYINT(1) NOT NULL DEFAULT 0, notes_internal TEXT NULL,
   basic_only TINYINT(1) NOT NULL DEFAULT 0,
-  visibility ENUM('privat','ikke_offentlig','offentlig') NOT NULL DEFAULT 'privat',
+  visibility ENUM('ikke_offentlig','godkendte','offentlig') NOT NULL DEFAULT 'ikke_offentlig',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   deleted_at DATETIME NULL,
@@ -190,7 +198,7 @@ CREATE TABLE {p}organization_memberships (
   start_year SMALLINT NULL, start_month TINYINT NULL, start_day TINYINT NULL,
   end_year SMALLINT NULL, end_month TINYINT NULL, end_day TINYINT NULL,
   is_current TINYINT(1) NOT NULL DEFAULT 1, notes TEXT NULL,
-  visibility ENUM('privat','ikke_offentlig','offentlig') NOT NULL DEFAULT 'privat',
+  visibility ENUM('ikke_offentlig','godkendte','offentlig') NOT NULL DEFAULT 'ikke_offentlig',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id), KEY k_org (organization_id), KEY k_person (person_id),
@@ -230,7 +238,7 @@ CREATE TABLE {p}event_series (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, uid CHAR(26) NOT NULL, slug VARCHAR(190) NOT NULL,
   name VARCHAR(255) NOT NULL COLLATE utf8mb4_da_0900_ai_ci,
   description_public TEXT NULL, notes_internal TEXT NULL,
-  visibility ENUM('privat','ikke_offentlig','offentlig') NOT NULL DEFAULT 'privat',
+  visibility ENUM('ikke_offentlig','godkendte','offentlig') NOT NULL DEFAULT 'ikke_offentlig',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   deleted_at DATETIME NULL,
@@ -249,7 +257,7 @@ CREATE TABLE {p}events (
   description_public TEXT NULL, description_visible TINYINT(1) NOT NULL DEFAULT 0, notes_internal TEXT NULL,
   image_limit INT UNSIGNED NULL,                                       -- niveau 3 i grænsen
   image_limit_mode ENUM('arv','tal','ubegraenset') NOT NULL DEFAULT 'arv',
-  visibility ENUM('privat','ikke_offentlig','offentlig') NOT NULL DEFAULT 'privat',
+  visibility ENUM('ikke_offentlig','godkendte','offentlig') NOT NULL DEFAULT 'ikke_offentlig',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   deleted_at DATETIME NULL,
@@ -266,7 +274,7 @@ CREATE TABLE {p}event_persons (
   event_id BIGINT UNSIGNED NOT NULL, person_id BIGINT UNSIGNED NOT NULL,
   participation ENUM('individuel','gruppe','relateret') NOT NULL DEFAULT 'individuel',
   image_limit INT UNSIGNED NULL, image_limit_mode ENUM('arv','tal','ubegraenset') NOT NULL DEFAULT 'arv',
-  visibility ENUM('privat','ikke_offentlig','offentlig') NOT NULL DEFAULT 'privat',
+  visibility ENUM('ikke_offentlig','godkendte','offentlig') NOT NULL DEFAULT 'ikke_offentlig',
   notes TEXT NULL,
   PRIMARY KEY (event_id, person_id), KEY k_person (person_id),
   CONSTRAINT fk_ep_event FOREIGN KEY (event_id) REFERENCES {p}events(id) ON DELETE CASCADE,
@@ -276,7 +284,7 @@ CREATE TABLE {p}event_persons (
 CREATE TABLE {p}event_bands (
   event_id BIGINT UNSIGNED NOT NULL, band_id BIGINT UNSIGNED NOT NULL,
   image_limit INT UNSIGNED NULL, image_limit_mode ENUM('arv','tal','ubegraenset') NOT NULL DEFAULT 'arv',
-  visibility ENUM('privat','ikke_offentlig','offentlig') NOT NULL DEFAULT 'privat',
+  visibility ENUM('ikke_offentlig','godkendte','offentlig') NOT NULL DEFAULT 'ikke_offentlig',
   PRIMARY KEY (event_id, band_id), KEY k_band (band_id),
   CONSTRAINT fk_eb_event FOREIGN KEY (event_id) REFERENCES {p}events(id) ON DELETE CASCADE,
   CONSTRAINT fk_eb_band FOREIGN KEY (band_id) REFERENCES {p}bands(id) ON DELETE CASCADE
@@ -284,7 +292,7 @@ CREATE TABLE {p}event_bands (
 
 CREATE TABLE {p}event_organizations (
   event_id BIGINT UNSIGNED NOT NULL, organization_id BIGINT UNSIGNED NOT NULL,
-  visibility ENUM('privat','ikke_offentlig','offentlig') NOT NULL DEFAULT 'privat',
+  visibility ENUM('ikke_offentlig','godkendte','offentlig') NOT NULL DEFAULT 'ikke_offentlig',
   PRIMARY KEY (event_id, organization_id), KEY k_org (organization_id),
   CONSTRAINT fk_eo_event FOREIGN KEY (event_id) REFERENCES {p}events(id) ON DELETE CASCADE,
   CONSTRAINT fk_eo_org FOREIGN KEY (organization_id) REFERENCES {p}organizations(id) ON DELETE CASCADE
@@ -297,7 +305,7 @@ CREATE TABLE {p}photoshoots (
   shoot_type ENUM('portraet','koncert','gruppe','presse','sport','reportage','andet') NULL,
   shoot_year SMALLINT NULL, shoot_month TINYINT NULL, shoot_day TINYINT NULL,
   notes_internal TEXT NULL,
-  visibility ENUM('privat','ikke_offentlig','offentlig') NOT NULL DEFAULT 'privat',
+  visibility ENUM('ikke_offentlig','godkendte','offentlig') NOT NULL DEFAULT 'ikke_offentlig',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   deleted_at DATETIME NULL,
@@ -320,7 +328,7 @@ CREATE TABLE {p}archive_links (
   link_year SMALLINT NULL, link_month TINYINT NULL, link_day TINYINT NULL,
   event_id BIGINT UNSIGNED NULL, location_id BIGINT UNSIGNED NULL,
   notes_internal TEXT NULL,
-  visibility ENUM('privat','ikke_offentlig','offentlig') NOT NULL DEFAULT 'privat',
+  visibility ENUM('ikke_offentlig','godkendte','offentlig') NOT NULL DEFAULT 'ikke_offentlig',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   deleted_at DATETIME NULL,
@@ -356,7 +364,7 @@ CREATE TABLE {p}images (
   photoshoot_id BIGINT UNSIGNED NULL,
   archive_link_id BIGINT UNSIGNED NULL,              -- valgfrit link til originalen i Jottacloud
   notes_internal TEXT NULL,
-  visibility ENUM('privat','ikke_offentlig','offentlig') NOT NULL DEFAULT 'privat',
+  visibility ENUM('ikke_offentlig','godkendte','offentlig') NOT NULL DEFAULT 'ikke_offentlig',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   deleted_at DATETIME NULL,
@@ -422,7 +430,7 @@ CREATE TABLE {p}preview_invitations (
   PRIMARY KEY (id), UNIQUE KEY uq_uid (uid), UNIQUE KEY uq_token (token_hash)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE {p}preview_sessions (                  -- login til ikke-offentligt indhold
+CREATE TABLE {p}preview_sessions (                  -- login for godkendte brugere
   id CHAR(64) NOT NULL,                              -- SHA-256 af cookie-token
   kind ENUM('adgangskode','invitation') NOT NULL,
   invitation_id BIGINT UNSIGNED NULL,

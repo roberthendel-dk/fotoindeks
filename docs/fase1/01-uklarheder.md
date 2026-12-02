@@ -41,7 +41,7 @@ Hvert punkt har et forslag. Svar "ok" til listen samlet, eller ret enkelte punkt
 
 **U13 – Synlighed på relationer.** *Forslag:* En relation vises på det mest begrænsende niveau af relationen og dens to ender. Nye relationer arver ikke synlighed, men når en profil gøres offentlig eller ikke-offentlig, tilbydes det at gøre relationer og billeder det samme på én gang, med forhåndsvisning af hvad der ændres.
 
-**U27 – Offentlige Jottacloud-links.** Et offentligt arkivlink kan ses og deles af alle. *Forslag:* Arkivlinks kan godt gøres offentlige, men der vises en advarsel, første gang det sker, og de er som standard højst ikke-offentlige.
+**U27 – Offentlige Jottacloud-links.** Et offentligt arkivlink kan ses og deles af alle. *Forslag:* Arkivlinks kan godt gøres offentlige, men der vises en advarsel, første gang det sker. Nye links er ikke-offentlige.
 
 **U14 – Inviterede brugere.** Simply.com har SMTP, så WordPress kan sende mail.
 *Forslag:* Du opretter en invitation og vælger, om Fotoindeks skal sende den som mail, eller om du selv kopierer linket til mail eller sms. Linket giver en session uden adgangskode, med udløbsdato og mulighed for tilbagekaldelse. Den fælles preview-adgangskode (standard) og individuelle invitationer kan køre samtidig.

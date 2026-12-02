@@ -39,7 +39,7 @@ Fase 1 (arkitektur, datamodel og mockups) er færdig. Byg resten i denne rækkef
 - **Fase 2 – Grundsystem:** plugin-skelet, migrationer (kør `schema-mysql.sql` mod rigtig MySQL 8 og ret fejl), standarddata, roller og rettigheder, REST-skelet, admin-app-skal på `/admin`, personregister med hurtig oprettelse, kategorier, grundlæggende søgning.
 - **Fase 3 – Relationer:** bands og medlemskaber med perioder, organisationer, begivenheder, serier, fotograferinger, deltagelse og fotograferingsstatus.
 - **Fase 4 – Billeder og links:** beskyttet upload, billed-endpoint, markeringer, billedgrænse i lag, primære billeder, arkivlinks (manuelle Jottacloud-links).
-- **Fase 5 – Preview og tema:** temaet, offentlig og ikke-offentlig del, fælles adgangskode, invitationer, preview-sessioner, synlighedsfiltrering og "Vis som preview".
+- **Fase 5 – Preview og tema:** temaet, offentlig del og del kun for godkendte, fælles adgangskode, invitationer, preview-sessioner, synlighedsfiltrering og "Vis som preview".
 - **Fase 6 – Værktøjer:** oversigter med sortering, gruppering, filtre og gemte visninger, bulk edit, import, eksport, dubletkontrol og sammenlægning, statistik, papirkurv, backup og datakvalitet.
 - **Fase 7 – Test og levering:** fuld testkørsel, sikkerhedstest, mobiltest, dokumentation, ZIP-filer og deploymentvejledning til Simply.com.
 
@@ -67,7 +67,8 @@ Følg `04-datamodel.md` og `schema-mysql.sql`. Vigtigst:
 - **Fotograferingsstatus** beregnes af data (individuel → gruppe → manuel overstyring → relateret) og caches i `status_cached`. At et band er fotograferet, gør aldrig medlemmerne individuelt fotograferede.
 - **Billedgrænsen i lag:** person/band ved begivenheden → person/band → begivenhed → standard. Hvert niveau er *arv*, *tal* eller *ingen grænse*. Den tælles pr. person/band pr. `images.event_id` på tværs af fotograferinger. Den håndhæves i PHP i en InnoDB-transaktion med `SELECT … FOR UPDATE` på de berørte personer/bands. API og UI viser grænsen og dens kilde. Sænkes en grænse, slettes intet. `tests/fase1/billedgraense_spec.php` er den kørbare specifikation og skal blive til rigtige tests.
 - **Visning er adskilt fra grænsen:** Profiler viser de første *N* billeder pr. begivenhed (indstilling, standard 5) og derefter "Vis alle".
-- **Synlighed i tre niveauer** på alle entiteter og relationer: *Privat* (kun administration), *Ikke-offentlig* (kun godkendte brugere) og *Offentlig* (alle uden login). Nye registreringer er private. Den effektive synlighed er den mest begrænsende af posten og de poster, den forbinder. Ingen post må kunne udledes på et højere niveau via et band, en begivenhed, et billede, et antal, en gruppe-overskrift eller en søgning. *Vis kun basisoplysninger* (personer, bands, organisationer) viser kun navn, kategori, profession og land.
+- **Synlighed i tre niveauer** på alle entiteter og relationer: *Ikke-offentlig* (ses af ingen udefra, heller ikke godkendte brugere), *Kun godkendte* (fælles adgangskode, invitation eller Preview-rolle) og *Offentlig* (alle uden login). Nye registreringer er ikke-offentlige. Den effektive synlighed er den mest begrænsende af posten og de poster, den forbinder. *Vis kun basisoplysninger* (personer, bands, organisationer) viser kun navn, kategori, profession og land.
+- **Ikke-offentlige begivenheder er det vigtigste krav:** De må ikke kunne ses eller udledes af nogen udefra. Det gælder også deres billeder, fotograferinger, arkivlinks, deltagere, sted og dato samt deres bidrag til antal, første/seneste fotografering, fotograferingsstatus, søgning, filtre, grupper, "Vis alle"-tal, statistik og sitemap. Brug de cachede tal pr. perspektiv (`pub_*`, `gk_*`) og opdatér dem ved hver ændring af indhold eller synlighed.
 - **Soft delete** med papirkurv. Sletning af en person sletter aldrig begivenheder, arkivlinks eller billeder, som andre bruger.
 - **Søgning:** `FULLTEXT … WITH PARSER ngram` på `fi_search_index` med danske varianter (møller/moller/moeller, århus/aarhus) og præfikssøgning på `sort_name` ved 1–2 tegn. Stavefejl rettes ved at score kandidater med Levenshtein. Eksakte navnematch vises før relationsmatch, og hvert resultat forklarer, hvorfor det matcher ("Medlem af Lavvande").
 
@@ -96,10 +97,10 @@ Følg `04-datamodel.md` og `schema-mysql.sql`. Vigtigst:
 ## 5. Preview og tema
 
 - Temaet viser preview: liste, galleri, person-, band- og begivenhedsprofil, kontakt og login, efter mockups 13–16. **Temaet læser aldrig tabellerne direkte.** Det bruger kun pluginets preview-funktioner, som filtrerer efter synlighed med whitelist-serializere.
-- **Offentlig og ikke-offentlig del samtidig.** Hver forespørgsel får et perspektiv, *offentlig besøgende* eller *godkendt bruger*, og alle data filtreres efter det. Offentlige besøgende, der beder om en ikke-offentlig side, sendes til login uden at få at vide, om siden findes. Indstillingen *Offentlig del* (til/fra, standard fra) lukker hele frontenden bag login. Godkendte brugere ser en diskret mærkat "Ikke-offentlig" på det, der ikke må deles videre.
+- **Offentlig del og del kun for godkendte samtidig.** Hver forespørgsel får et perspektiv, *offentlig besøgende* eller *godkendt bruger*, og alle data filtreres efter det. En offentlig besøgende, der beder om en side kun for godkendte, sendes til login. Ikke-offentlige sider giver samme svar som en adresse, der ikke findes. Indstillingen *Offentlig del* (til/fra, standard fra) lukker hele frontenden bag login. Godkendte brugere ser en diskret mærkat "Kun godkendte" på det, der ikke må deles videre.
 - Godkendt adgang kan ske på tre måder: WordPress-brugere med rollen Preview, en fælles adgangskode (versioneret, så et skift lukker alle sessioner) og personlige invitationslinks med udløb, maks. antal besøg og tilbagekaldelse. Invitationer kan sendes med `wp_mail` eller kopieres. Tokens og sessioner gemmes som SHA-256-hash. Session-cookien er HttpOnly, Secure og SameSite=Lax, og varigheden kan indstilles (standard 30 dage).
 - "Vis som preview" fra administrationen vælger perspektiv (offentlig besøgende, godkendt bruger eller en bestemt invitation), bruger samme endpoints og kan vise, hvad der er skjult og hvorfor.
-- Offentlige sider må indekseres (indstilling). Ikke-offentlige sider har altid `noindex`. Ingen tomme billedpladser, interne noter eller private links i preview.
+- Offentlige sider må indekseres (indstilling). Sider kun for godkendte har altid `noindex`. Ingen tomme billedpladser, interne noter eller private links i preview.
 
 ---
 
@@ -132,7 +133,7 @@ Rollebaseret adgang tjekket på serveren, nonce på alle admin-kald, `$wpdb->pre
 ## 9. Test
 
 - PHPUnit med WordPress' testramme (wp-env lokalt) og tests af admin-appen.
-- **Kontrakttests over HTTP af preview-API'et** fra begge perspektiver, der beviser, at private og ikke-offentlige personer, relationer, billeder, links, antal og noter aldrig lækker til et lavere niveau. Det gælder også direkte URL'er til billedfiler, `/wp-json/wp/v2/*` og søgning.
+- **Kontrakttests over HTTP af preview-API'et** fra begge perspektiver, der beviser, at ikke-offentlige og kun-godkendte personer, relationer, billeder, links, antal og noter aldrig lækker. Der skal være en særskilt testserie for en ikke-offentlig begivenhed med offentlige deltagere: Den må hverken kunne ses eller spores i profiler, tal, datoer, status, søgning, filtre, statistik, sitemap eller billedadresser. Det gælder også direkte URL'er til billedfiler, `/wp-json/wp/v2/*` og søgning.
 - Billedgrænsen: alle niveauer, "ingen grænse", omgåelse via flere fotograferinger, samme billede på flere profiler, sænkning af grænsen og samtidige uploads.
 - Acceptkriterierne i kravspecifikationens afsnit 50, tilpasset som beskrevet i `02-wordpress-arkitektur.md`.
 - Brug kun fiktive testdata og et seed-script.

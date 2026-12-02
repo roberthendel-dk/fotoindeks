@@ -100,6 +100,6 @@ At et band er fotograferet, ændrer aldrig medlemmernes status.
 
 **Datoer med usikker præcision**: år/måned/dag hver for sig plus `sort_date`.
 
-**Synlighed** (`privat`, `ikke_offentlig`, `offentlig`) findes på alle entiteter og relationer. Den effektive synlighed er den mest begrænsende af posten og de poster, den forbinder. `basic_only` på personer, bands og organisationer viser kun basisoplysninger. Sorteringen `utf8mb4_da_0900_ai_ci` på navne giver korrekt A–Å-rækkefølge og accent-ufølsomme match.
+**Synlighed** (`ikke_offentlig`, `godkendte`, `offentlig`) findes på alle entiteter og relationer. Den effektive synlighed er den mest begrænsende af posten og de poster, den forbinder. Personer og bands har cachede tal pr. perspektiv (`pub_*` for offentlige besøgende og `gk_*` for godkendte), så ikke-offentlige begivenheder aldrig påvirker det, der vises udadtil. `basic_only` på personer, bands og organisationer viser kun basisoplysninger. Sorteringen `utf8mb4_da_0900_ai_ci` på navne giver korrekt A–Å-rækkefølge og accent-ufølsomme match.
 
 **Soft delete.** `deleted_at` er sat for poster i papirkurven. Permanent sletning af en person fjerner kun personens egne relationer, aldrig begivenheder, arkivlinks eller billeder, som andre bruger.
