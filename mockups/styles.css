@@ -383,6 +383,10 @@ table.t tr.sel td { background: var(--select); }
 .ph.empty { border-radius: 3px; border: 1px dashed var(--ink-4); color: var(--ink-3); background: transparent; box-shadow: none; }
 .ph.broken { background: var(--line-2); box-shadow: none; }
 
+/* Ikke-offentligt indhold, set af godkendte brugere */
+.np { display:inline-block; font: 500 11px var(--sans); color: var(--ink-2); border: 1px solid var(--line); background: var(--line-2); border-radius: 3px; padding: 0 5px; margin-left: 6px; vertical-align: 2px; }
+.vis.begraenset { color: var(--ink-2); }
+
 /* Rundere billeder (02.12.2026) */
 .ph { border-radius: 8px; }
 .ph.empty, .ph.broken { border-radius: 8px; }

@@ -37,9 +37,13 @@ WordPress' egne indlægstyper med metafelter egner sig ikke til mange-til-mange-
 ## Preview
 
 - Temaet viser preview på sidens forside og undersider (`/`, `/person/ida-marstrand`, `/band/lavvande` …).
-- Pluginet låser **hele frontenden** ved `template_redirect`, før temaet indlæses, når adgangsformen er adgangskode eller invitation. Låsen gælder også REST-endpoints, feeds, sitemaps og søgning.
-- Preview-brugere kan være WordPress-brugere med rollen **Preview** eller anonyme besøgende med en gyldig invitation eller fælles adgangskode. De sidste får en signeret, HttpOnly session-cookie, som gemmes hashet i `wp_fi_preview_sessions`.
-- Administratorens "Vis som preview" kalder de samme preview-endpoints med et valgt adgangsniveau. Der er ingen særlig kodevej.
+- **Tre niveauer** pr. post: *Privat* (kun admin), *Ikke-offentlig* (kun godkendte brugere) og *Offentlig* (alle uden login). Besøgende har derfor et af to perspektiver: *offentlig besøgende* eller *godkendt bruger*. Pluginet afgør perspektivet ved hver forespørgsel og filtrerer alle data efter det.
+- **Effektiv synlighed** er den mest begrænsende af posten selv og de poster, den forbinder. Et offentligt billede af Ida fra en ikke-offentlig begivenhed vises kun for godkendte brugere. Et medlemskab vises offentligt, kun hvis medlemskabet, personen og bandet alle er offentlige. Antal, søgeresultater, filtre, gruppe-overskrifter og "Vis alle"-tal beregnes efter samme regel, så de aldrig afslører, at der findes mere.
+- **Offentlig del til/fra:** Er den slået fra, kræver hele frontenden login, og *Offentlig* behandles som *Ikke-offentlig*. Ved `template_redirect` sender pluginet en offentlig besøgende, der beder om en ikke-offentlig side, til login-siden, uden at afsløre om siden findes (samme svar som for en ukendt adresse).
+- Godkendte brugere er WordPress-brugere med rollen **Preview** eller besøgende med en gyldig invitation eller fælles adgangskode. De sidste får en signeret, HttpOnly session-cookie, som gemmes hashet i `wp_fi_preview_sessions`. Godkendte brugere ser en diskret mærkat "Ikke-offentlig" på det, der ikke må deles videre.
+- Offentlige sider må indekseres af søgemaskiner (indstilling). Ikke-offentlige sider har altid `noindex` og `Cache-Control: private`. Billeder fra offentlige poster må caches offentligt, mens andre billeder kun caches privat.
+- **Vis kun basisoplysninger** (tidligere "Begrænset") kan sættes på personer, bands og organisationer og viser kun navn, kategori, profession og land.
+- Administratorens "Vis som preview" kan vælge perspektiv: offentlig besøgende, godkendt bruger eller en bestemt invitation. Den bruger de samme endpoints, så der er ingen særlig kodevej.
 
 ## Billeder: upload, lagring og beskyttelse
 

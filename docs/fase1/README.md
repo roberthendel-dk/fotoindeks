@@ -5,7 +5,7 @@
 | Dokument | Indhold |
 |---|---|
 | [00-beslutninger.md](00-beslutninger.md) | Hvad der er besluttet ud over kravspecifikationen |
-| [01-uklarheder.md](01-uklarheder.md) | 26 uklarheder med forslag til beslutninger |
+| [01-uklarheder.md](01-uklarheder.md) | 27 uklarheder med forslag til beslutninger |
 | [02-wordpress-arkitektur.md](02-wordpress-arkitektur.md) | Tema/plugin-opdeling, beskyttede billeder, preview-adgang, grænse i lag, sikkerhed, backup |
 | [03-jottacloud.md](03-jottacloud.md) | Kun manuelle links |
 | [04-datamodel.md](04-datamodel.md) | ER-diagram (Mermaid) og designvalg |

@@ -2,7 +2,7 @@
 
 Hvert punkt har et forslag. Svar "ok" til listen samlet, eller ret enkelte punkter med nummer. **Fed** markerer de punkter, jeg mest har brug for svar på.
 
-*Opdateret 02.12.2026 til WordPress-planen: U3, U4, U5, U14, U15, U16, U19, U20 og U24 er ændret, og U25–U26 er nye.*
+*Opdateret 02.12.2026 til WordPress-planen: U3, U4, U5, U10, U13, U14, U15, U16, U19, U20 og U24 er ændret, og U25–U27 er nye.*
 
 ## Datamodel og regler
 
@@ -31,7 +31,7 @@ Hvert punkt har et forslag. Svar "ok" til listen samlet, eller ret enkelte punkt
 
 ## Synlighed og sikkerhed
 
-**U10 – Hvad viser "Begrænset"?** *Forslag:* Navn, kunstnernavn, kategorier, profession og land. Ikke begivenheder, billeder, arkivlinks, beskrivelse eller relationer.
+**U10 – Hvad viser "Vis kun basisoplysninger"?** (tidligere "Begrænset", jf. beslutningen om offentlig/ikke-offentlig) *Forslag:* Navn, kunstnernavn, kategorier, profession og land. Ikke begivenheder, billeder, arkivlinks, beskrivelse eller relationer.
 
 **U11 – Private bandmedlemmer på et synligt band.** Navnet må ikke afsløres, men skal antallet også skjules?
 *Forslag:* Ja. Preview viser kun de synlige medlemmer og ingen tekst som "+2 skjulte". Et antal ville afsløre, at der findes skjulte registreringer.
@@ -39,7 +39,9 @@ Hvert punkt har et forslag. Svar "ok" til listen samlet, eller ret enkelte punkt
 **U12 – Billede med en privat person på.** Navnet skjules, men personen kan stadig genkendes på selve billedet.
 *Forslag:* Billedet vises kun, hvis billedet selv er "synlig". Private personers markeringer fjernes fra preview-svaret. Ved offentliggørelse advarer administrationen: "Billedet viser 1 privat person".
 
-**U13 – Synlighed på relationer.** *Forslag:* En relation (medlemskab, deltagelse) vises kun, hvis relationen og begge ender er synlige. Nye relationer arver ikke synlighed, men "Synlig"-knappen på en profil kan tilbyde at gøre relationerne synlige på én gang, med forhåndsvisning.
+**U13 – Synlighed på relationer.** *Forslag:* En relation vises på det mest begrænsende niveau af relationen og dens to ender. Nye relationer arver ikke synlighed, men når en profil gøres offentlig eller ikke-offentlig, tilbydes det at gøre relationer og billeder det samme på én gang, med forhåndsvisning af hvad der ændres.
+
+**U27 – Offentlige Jottacloud-links.** Et offentligt arkivlink kan ses og deles af alle. *Forslag:* Arkivlinks kan godt gøres offentlige, men der vises en advarsel, første gang det sker, og de er som standard højst ikke-offentlige.
 
 **U14 – Inviterede brugere.** Simply.com har SMTP, så WordPress kan sende mail.
 *Forslag:* Du opretter en invitation og vælger, om Fotoindeks skal sende den som mail, eller om du selv kopierer linket til mail eller sms. Linket giver en session uden adgangskode, med udløbsdato og mulighed for tilbagekaldelse. Den fælles preview-adgangskode (standard) og individuelle invitationer kan køre samtidig.

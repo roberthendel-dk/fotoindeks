@@ -39,7 +39,7 @@ Fase 1 (arkitektur, datamodel og mockups) er færdig. Byg resten i denne rækkef
 - **Fase 2 – Grundsystem:** plugin-skelet, migrationer (kør `schema-mysql.sql` mod rigtig MySQL 8 og ret fejl), standarddata, roller og rettigheder, REST-skelet, admin-app-skal på `/admin`, personregister med hurtig oprettelse, kategorier, grundlæggende søgning.
 - **Fase 3 – Relationer:** bands og medlemskaber med perioder, organisationer, begivenheder, serier, fotograferinger, deltagelse og fotograferingsstatus.
 - **Fase 4 – Billeder og links:** beskyttet upload, billed-endpoint, markeringer, billedgrænse i lag, primære billeder, arkivlinks (manuelle Jottacloud-links).
-- **Fase 5 – Preview og tema:** temaet, låst frontend, fælles adgangskode, invitationer, preview-sessioner, synlighedsfiltrering og "Vis som preview".
+- **Fase 5 – Preview og tema:** temaet, offentlig og ikke-offentlig del, fælles adgangskode, invitationer, preview-sessioner, synlighedsfiltrering og "Vis som preview".
 - **Fase 6 – Værktøjer:** oversigter med sortering, gruppering, filtre og gemte visninger, bulk edit, import, eksport, dubletkontrol og sammenlægning, statistik, papirkurv, backup og datakvalitet.
 - **Fase 7 – Test og levering:** fuld testkørsel, sikkerhedstest, mobiltest, dokumentation, ZIP-filer og deploymentvejledning til Simply.com.
 
@@ -67,7 +67,7 @@ Følg `04-datamodel.md` og `schema-mysql.sql`. Vigtigst:
 - **Fotograferingsstatus** beregnes af data (individuel → gruppe → manuel overstyring → relateret) og caches i `status_cached`. At et band er fotograferet, gør aldrig medlemmerne individuelt fotograferede.
 - **Billedgrænsen i lag:** person/band ved begivenheden → person/band → begivenhed → standard. Hvert niveau er *arv*, *tal* eller *ingen grænse*. Den tælles pr. person/band pr. `images.event_id` på tværs af fotograferinger. Den håndhæves i PHP i en InnoDB-transaktion med `SELECT … FOR UPDATE` på de berørte personer/bands. API og UI viser grænsen og dens kilde. Sænkes en grænse, slettes intet. `tests/fase1/billedgraense_spec.php` er den kørbare specifikation og skal blive til rigtige tests.
 - **Visning er adskilt fra grænsen:** Profiler viser de første *N* billeder pr. begivenhed (indstilling, standard 5) og derefter "Vis alle".
-- **Synlighed** (privat / begrænset / synlig) findes på alle entiteter og relationer. Nye registreringer er private. En relation vises kun, hvis relationen og begge ender må ses. En privat person må ikke kunne udledes via et synligt band, en begivenhed, et billede, et antal eller en søgning.
+- **Synlighed i tre niveauer** på alle entiteter og relationer: *Privat* (kun administration), *Ikke-offentlig* (kun godkendte brugere) og *Offentlig* (alle uden login). Nye registreringer er private. Den effektive synlighed er den mest begrænsende af posten og de poster, den forbinder. Ingen post må kunne udledes på et højere niveau via et band, en begivenhed, et billede, et antal, en gruppe-overskrift eller en søgning. *Vis kun basisoplysninger* (personer, bands, organisationer) viser kun navn, kategori, profession og land.
 - **Soft delete** med papirkurv. Sletning af en person sletter aldrig begivenheder, arkivlinks eller billeder, som andre bruger.
 - **Søgning:** `FULLTEXT … WITH PARSER ngram` på `fi_search_index` med danske varianter (møller/moller/moeller, århus/aarhus) og præfikssøgning på `sort_name` ved 1–2 tegn. Stavefejl rettes ved at score kandidater med Levenshtein. Eksakte navnematch vises før relationsmatch, og hvert resultat forklarer, hvorfor det matcher ("Medlem af Lavvande").
 
@@ -76,7 +76,7 @@ Følg `04-datamodel.md` og `schema-mysql.sql`. Vigtigst:
 ## 3. Billeder og arkivlinks
 
 - Fotografen uploader selv webversioner (typisk 1600–2000 px). WordPress laver thumbnails. Billeder større end 2560 px skaleres ned, GPS fjernes, og filnavne omdøbes til billedets `uid`.
-- **Beskyttet lagring:** Fotoindeks-uploads lægges via filteret `upload_dir` i `wp-content/uploads/fotoindeks/` med `.htaccess` (`Require all denied`). Filerne sendes kun via endpointet `/fi-billede/{uid}/{størrelse}`, som tjekker synlighed og adgang og sender `Cache-Control: private` og ETag.
+- **Beskyttet lagring:** Fotoindeks-uploads lægges via filteret `upload_dir` i `wp-content/uploads/fotoindeks/` med `.htaccess` (`Require all denied`). Filerne sendes kun via endpointet `/fi-billede/{uid}/{størrelse}`, som tjekker den effektive synlighed og besøgendes perspektiv og sender ETag og `Cache-Control: public` for offentlige billeder og `private` for alle andre.
 - Slå vedhæftningssider, `/wp-json/wp/v2/media` (for Fotoindeks-billeder), `/wp-json/wp/v2/users`, forfattersider og feeds fra.
 - Ét billede kan markeres med mange personer og bands uden at blive uploadet igen. Det kan have tags, egen dato og eget sted (arvet fra begivenheden) og et valgfrit link til originalen i Jottacloud.
 - **Arkivlinks** er manuelle links (Jottacloud, egne gallerier m.m.) med titel, type, dato og synlighed. De gemmes én gang (`url_hash`) og knyttes til mange profiler via `fi_archive_link_targets`. Der er ingen automatisk linktest og ingen API.
@@ -96,10 +96,10 @@ Følg `04-datamodel.md` og `schema-mysql.sql`. Vigtigst:
 ## 5. Preview og tema
 
 - Temaet viser preview: liste, galleri, person-, band- og begivenhedsprofil, kontakt og login, efter mockups 13–16. **Temaet læser aldrig tabellerne direkte.** Det bruger kun pluginets preview-funktioner, som filtrerer efter synlighed med whitelist-serializere.
-- Pluginet låser hele frontenden ved `template_redirect`, også REST, feeds, sitemaps og søgning, når adgangsformen er *adgangskode* (standard) eller *invitation*. Offentlig adgang kan vælges.
-- Preview-adgang kan ske på tre måder: WordPress-brugere med rollen Preview, en fælles adgangskode (versioneret, så et skift lukker alle sessioner) og personlige invitationslinks med udløb, maks. antal besøg og tilbagekaldelse. Invitationer kan sendes med `wp_mail` eller kopieres. Tokens og sessioner gemmes som SHA-256-hash. Session-cookien er HttpOnly, Secure og SameSite=Lax, og varigheden kan indstilles (standard 30 dage).
-- "Vis som preview" fra administrationen bruger samme endpoints med et valgt adgangsniveau og kan vise, hvad der er skjult og hvorfor.
-- `noindex` som standard. Ingen tomme billedpladser, interne noter eller private links i preview.
+- **Offentlig og ikke-offentlig del samtidig.** Hver forespørgsel får et perspektiv, *offentlig besøgende* eller *godkendt bruger*, og alle data filtreres efter det. Offentlige besøgende, der beder om en ikke-offentlig side, sendes til login uden at få at vide, om siden findes. Indstillingen *Offentlig del* (til/fra, standard fra) lukker hele frontenden bag login. Godkendte brugere ser en diskret mærkat "Ikke-offentlig" på det, der ikke må deles videre.
+- Godkendt adgang kan ske på tre måder: WordPress-brugere med rollen Preview, en fælles adgangskode (versioneret, så et skift lukker alle sessioner) og personlige invitationslinks med udløb, maks. antal besøg og tilbagekaldelse. Invitationer kan sendes med `wp_mail` eller kopieres. Tokens og sessioner gemmes som SHA-256-hash. Session-cookien er HttpOnly, Secure og SameSite=Lax, og varigheden kan indstilles (standard 30 dage).
+- "Vis som preview" fra administrationen vælger perspektiv (offentlig besøgende, godkendt bruger eller en bestemt invitation), bruger samme endpoints og kan vise, hvad der er skjult og hvorfor.
+- Offentlige sider må indekseres (indstilling). Ikke-offentlige sider har altid `noindex`. Ingen tomme billedpladser, interne noter eller private links i preview.
 
 ---
 
@@ -132,7 +132,7 @@ Rollebaseret adgang tjekket på serveren, nonce på alle admin-kald, `$wpdb->pre
 ## 9. Test
 
 - PHPUnit med WordPress' testramme (wp-env lokalt) og tests af admin-appen.
-- **Kontrakttests over HTTP af preview-API'et**, der beviser, at private personer, relationer, billeder, links og noter aldrig lækker. Det gælder også direkte URL'er til billedfiler, `/wp-json/wp/v2/*` og søgning.
+- **Kontrakttests over HTTP af preview-API'et** fra begge perspektiver, der beviser, at private og ikke-offentlige personer, relationer, billeder, links, antal og noter aldrig lækker til et lavere niveau. Det gælder også direkte URL'er til billedfiler, `/wp-json/wp/v2/*` og søgning.
 - Billedgrænsen: alle niveauer, "ingen grænse", omgåelse via flere fotograferinger, samme billede på flere profiler, sænkning af grænsen og samtidige uploads.
 - Acceptkriterierne i kravspecifikationens afsnit 50, tilpasset som beskrevet i `02-wordpress-arkitektur.md`.
 - Brug kun fiktive testdata og et seed-script.
