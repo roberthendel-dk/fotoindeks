@@ -9,20 +9,20 @@
 <main class="idx">
   <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:20px;border-bottom:1px solid var(--line);padding-bottom:18px">
     <div>
-      <div class="muted" style="font-size:11.5px;text-transform:uppercase;letter-spacing:.12em">Fase 1 · til godkendelse</div>
+      <div class="muted" style="font-size:11.5px;text-transform:uppercase;letter-spacing:.12em">Fase 1 · WordPress-tema og -plugin · til godkendelse</div>
       <h1>Fotoindeks – mockups</h1>
-      <p class="muted" style="margin:0;max-width:62ch">16 statiske skærme med fiktive data. Alle personer, bands og klubber er opdigtede. Gråtonefelterne står i stedet for eksterne billeder. Skift mellem lys og mørk tilstand med knappen.</p>
+      <p class="muted" style="margin:0;max-width:62ch">16 statiske skærme med fiktive data. Alle personer, bands og klubber er opdigtede. Gråtonefelterne står i stedet for uploadede billeder. Skift mellem lys og mørk tilstand med knappen.</p>
     </div>
     <button class="btn" type="button" data-theme-toggle>Lys/mørk</button>
   </div>
   <nav class="idx-grid" aria-label="Mockups">
-    <a href="dashboard.html"><span class="no">01</span><span class="nm">Administrationens dashboard</span><span class="ar">→</span><span class="ds">Nøgletal uden dobbelttælling, opmærksomhedspunkter, D1-forbrug</span></a>
+    <a href="dashboard.html"><span class="no">01</span><span class="nm">Administrationens dashboard</span><span class="ar">→</span><span class="ds">Nøgletal uden dobbelttælling, opmærksomhedspunkter, pladsforbrug på webhotellet</span></a>
     <a href="personer.html"><span class="no">02</span><span class="nm">Personregistret</span><span class="ar">→</span><span class="ds">Tre kolonner, filtre, A–Å, hurtig oprettelse med dubletkontrol</span></a>
-    <a href="person.html"><span class="no">03</span><span class="nm">Individuel kunstnerprofil</span><span class="ar">→</span><span class="ds">Begivenheder kronologisk med op til fem thumbnails, egne vs. bandets</span></a>
+    <a href="person.html"><span class="no">03</span><span class="nm">Individuel kunstnerprofil</span><span class="ar">→</span><span class="ds">Begivenheder kronologisk, de første fem billeder + "Vis alle", egne vs. bandets</span></a>
     <a href="band.html"><span class="no">04</span><span class="nm">Bandprofil med medlemmer</span><span class="ar">→</span><span class="ds">Nuværende og tidligere medlemmer, flere perioder, hvem er individuelt fotograferet</span></a>
     <a href="begivenhed.html"><span class="no">05</span><span class="nm">Begivenhed med flere kunstnere</span><span class="ar">→</span><span class="ds">Fotograferinger under en festival, status pr. deltager, serie</span></a>
-    <a href="billeder.html"><span class="no">06</span><span class="nm">Registrering af op til fem billedlinks</span><span class="ar">→</span><span class="ds">Rækkefølge, primært billede, markering af flere personer, grænse og fejl</span></a>
-    <a href="arkivlinks.html"><span class="no">07</span><span class="nm">Fælles Jottacloud-links</span><span class="ar">→</span><span class="ds">Ét link, mange profiler, omskrivning af værtsnavn i bulk</span></a>
+    <a href="billeder.html"><span class="no">06</span><span class="nm">Upload af billeder og billedgrænse</span><span class="ar">→</span><span class="ds">Træk-og-slip, rækkefølge, primært billede, flere personer pr. billede, grænse i lag med kilde</span></a>
+    <a href="arkivlinks.html"><span class="no">07</span><span class="nm">Fælles Jottacloud-links</span><span class="ar">→</span><span class="ds">Manuelle links: ét link, mange profiler</span></a>
     <a href="soegning.html"><span class="no">08</span><span class="nm">Global søgning</span><span class="ar">→</span><span class="ds">Stavefejl, grupperede resultater, forklaring af hvert match</span></a>
     <a href="bulk.html"><span class="no">09</span><span class="nm">Bulk edit</span><span class="ar">→</span><span class="ds">Markér, vælg handling, se konsekvenser før udførelse</span></a>
     <a href="import.html"><span class="no">10</span><span class="nm">Excel-import</span><span class="ar">→</span><span class="ds">Kolonnematch, forhåndsvisning, dubletter, konflikter, ingen automatisk overskrivning</span></a>
@@ -30,10 +30,10 @@
     <a href="adgang.html"><span class="no">12</span><span class="nm">Bruger- og adgangsadministration</span><span class="ar">→</span><span class="ds">Adgangsform, invitationer, udløb, tilbagekaldelse</span></a>
     <a href="preview-liste.html"><span class="no">13</span><span class="nm">Ekstern preview – liste</span><span class="ar">→</span><span class="ds">Med administratorens "vis som preview"-bjælke</span></a>
     <a href="preview-galleri.html"><span class="no">14</span><span class="nm">Ekstern preview – galleri</span><span class="ar">→</span><span class="ds">Rolig gittervisning, også for personer uden billeder</span></a>
-    <a href="preview-person.html"><span class="no">15</span><span class="nm">Ekstern personprofil</span><span class="ar">→</span><span class="ds">Layoutet tilpasser sig 1, 3 eller 5 billeder, ingen tomme pladser</span></a>
+    <a href="preview-person.html"><span class="no">15</span><span class="nm">Ekstern personprofil</span><span class="ar">→</span><span class="ds">Layoutet tilpasser sig antallet af billeder, ingen tomme pladser</span></a>
     <a href="mobil.html"><span class="no">16</span><span class="nm">Mobilversionen</span><span class="ar">→</span><span class="ds">Søg → bandmedlem → bandet, hurtig oprettelse</span></a>
   </nav>
-  <p class="muted" style="font-size:12px;margin-top:26px">Dokumentation til fase 1 ligger i repositoriet under <span class="mono">docs/fase1/</span>: uklarheder, Cloudflare-grænser, Jottacloud, datamodel og brugeroplevelse.</p>
+  <p class="muted" style="font-size:12px;margin-top:26px">Dokumentation til fase 1 ligger i repositoriet under <span class="mono">docs/fase1/</span>: beslutninger, uklarheder, WordPress-arkitektur, datamodel og brugeroplevelse.</p>
 </main>
 </body>
 </html>

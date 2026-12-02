@@ -1,6 +1,8 @@
-# Datamodel og ER-diagram
+# Datamodel og ER-diagram (WordPress/MySQL)
 
-Skemaet ligger i `migrations/0001_init.sql`, og standarddata (43 kategorier, begivenheds- og organisationstyper, Jottacloud som standardudbyder og indstillinger) ligger i `migrations/0002_standarddata.sql`. Begge er kørt og testet mod SQLite 3.53 med `tests/schema/test_schema.py`, som giver 15 beståede kontroller (bl.a. acceptkriterierne 12–17).
+Skemaet ligger i [`schema-mysql.sql`](schema-mysql.sql). Pluginet opretter tabellerne med præfikset `wp_fi_` ved aktivering. Skemaet er endnu ikke kørt mod MySQL. Det sker som det første i fase 2 på en lokal WordPress-installation. Reglen for billedgrænsen er dog afprøvet som kørbar specifikation: `php tests/fase1/billedgraense_spec.php` giver 11 beståede kontroller.
+
+WordPress leverer selv **brugere og roller** (`wp_users`), **indstillinger** (`wp_options`, nøglen `fotoindeks_settings`) og **billedfiler** (vedhæftninger i `wp_posts` med automatiske størrelser).
 
 ## Overblik
 
@@ -17,108 +19,85 @@ erDiagram
     CATEGORIES ||--o{ CATEGORIES : "underkategori"
     CATEGORIES ||--o{ PERSON_CATEGORIES : ""
     PERSONS    ||--o{ PERSON_CATEGORIES : ""
-    BANDS      ||--o{ BAND_CATEGORIES : ""
-    ORGANIZATIONS ||--o{ ORGANIZATION_CATEGORIES : ""
-    TAGS ||--o{ PERSON_TAGS : ""
-    TAGS ||--o{ BAND_TAGS : ""
-    TAGS ||--o{ ORGANIZATION_TAGS : ""
-    TAGS ||--o{ EVENT_TAGS : ""
+    TAGS       ||--o{ PERSON_TAGS : ""
 
     EVENT_SERIES ||--o{ EVENTS : "samler"
     EVENT_TYPES  ||--o{ EVENTS : "type"
     LOCATIONS    ||--o{ EVENTS : "sted"
-    EVENTS ||--o{ EVENT_PERSONS : "deltagere"
-    EVENTS ||--o{ EVENT_BANDS : ""
-    EVENTS ||--o{ EVENT_ORGANIZATIONS : ""
-    PERSONS ||--o{ EVENT_PERSONS : "individuel / gruppe / relateret"
+    EVENTS  ||--o{ EVENT_PERSONS : "deltagere + grænse niv. 1"
+    PERSONS ||--o{ EVENT_PERSONS : ""
+    EVENTS  ||--o{ EVENT_BANDS : "deltagere + grænse niv. 1"
     BANDS   ||--o{ EVENT_BANDS : ""
-    ORGANIZATIONS ||--o{ EVENT_ORGANIZATIONS : ""
+    EVENTS  ||--o{ PHOTOSHOOTS : "underopdelt i"
 
-    EVENTS ||--o{ PHOTOSHOOTS : "underopdelt i"
-    PHOTOSHOOTS ||--o{ PHOTOSHOOT_PERSONS : ""
-    PHOTOSHOOTS ||--o{ PHOTOSHOOT_BANDS : ""
-    PHOTOSHOOTS ||--o{ PHOTOSHOOT_ORGANIZATIONS : ""
+    ARCHIVE_LINKS ||--o{ ARCHIVE_LINK_TARGETS : "genbruges på person/band/org/begivenhed/fotografering"
 
-    ARCHIVE_PROVIDERS ||--o{ ARCHIVE_LINKS : "udbyder"
-    ARCHIVE_LINKS ||--o{ ARCHIVE_LINK_PERSONS : "genbruges på"
-    ARCHIVE_LINKS ||--o{ ARCHIVE_LINK_BANDS : ""
-    ARCHIVE_LINKS ||--o{ ARCHIVE_LINK_ORGANIZATIONS : ""
-    ARCHIVE_LINKS ||--o{ ARCHIVE_LINK_EVENTS : ""
-    ARCHIVE_LINKS ||--o{ ARCHIVE_LINK_PHOTOSHOOTS : ""
-
-    EVENTS ||--o{ IMAGE_REFERENCES : "grænsegruppe (max 5)"
-    PHOTOSHOOTS ||--o{ IMAGE_REFERENCES : "valgfri"
-    IMAGE_REFERENCES ||--o{ IMAGE_PERSONS : "markeret"
-    IMAGE_REFERENCES ||--o{ IMAGE_BANDS : "markeret"
+    WP_ATTACHMENT ||--|| IMAGES : "fil + thumbnails"
+    EVENTS  ||--o{ IMAGES : "grænsegruppe"
+    PHOTOSHOOTS ||--o{ IMAGES : "valgfri"
+    ARCHIVE_LINKS |o--o{ IMAGES : "link til original"
+    IMAGES  ||--o{ IMAGE_PERSONS : "markeret"
+    IMAGES  ||--o{ IMAGE_BANDS : "markeret"
     PERSONS ||--o{ IMAGE_PERSONS : ""
     BANDS   ||--o{ IMAGE_BANDS : ""
-    IMAGE_REFERENCES |o--o{ PERSONS : "primært referencebillede"
 
-    USERS ||--o{ SESSIONS : ""
-    PREVIEW_INVITATIONS ||--o{ SESSIONS : ""
-    USERS ||--o{ AUDIT_LOG : ""
-    USERS ||--o{ IMPORT_HISTORY : ""
+    PREVIEW_INVITATIONS ||--o{ PREVIEW_SESSIONS : ""
+    WP_USERS ||--o{ AUDIT_LOG : ""
 
     PERSONS {
-      int id PK
-      text uid UK
-      text display_name "eneste obligatoriske felt"
-      text artist_name
-      text sort_name
-      text status_override "valgfri manuel status"
-      text status_cached "beregnet status"
-      text visibility "privat / begraenset / synlig"
-      text deleted_at "papirkurv"
+      bigint id PK
+      char uid UK
+      varchar display_name "eneste obligatoriske felt"
+      enum status_override "valgfri manuel status"
+      enum status_cached "beregnet status"
+      enum image_limit_mode "arv / tal / ubegraenset (niv. 2)"
+      enum visibility "privat / begraenset / synlig"
+      datetime deleted_at "papirkurv"
     }
-    IMAGE_REFERENCES {
-      int id PK
-      text url_norm UK "samme billede kun én gang"
-      text thumbnail_url
-      int event_id FK "NULL = uden begivenhed"
-      int photoshoot_id FK
-      text visibility
+    EVENTS {
+      bigint id PK
+      varchar name "eneste obligatoriske felt"
+      char sort_date "YYYY-MM-DD, 00 = ukendt"
+      enum image_limit_mode "niv. 3"
+    }
+    IMAGES {
+      bigint id PK
+      bigint attachment_id UK "WordPress-vedhæftning"
+      bigint event_id FK "NULL = uden begivenhed"
+      enum visibility
     }
     ARCHIVE_LINKS {
-      int id PK
-      text url_norm UK "samme link kun én gang"
-      text title
-      text link_type
-      text visibility "standard privat"
-    }
-    BAND_MEMBERSHIPS {
-      int id PK
-      text role
-      text instrument
-      int start_year
-      int end_year
-      int is_current
+      bigint id PK
+      char url_hash UK "samme link kun én gang"
+      varchar url "manuelt indsat"
+      enum link_type
     }
 ```
 
-Tabellerne `settings`, `stats_cache`, `login_attempts`, `search_index` (FTS5) og opslagstabellerne er udeladt af diagrammet for overskuelighedens skyld.
+Tabellerne for bands/organisationer/begivenheders kategorier og tags, fotograferingers deltagere, søgeindeks, login-forsøg, import-historik og audit-log følger samme mønstre og er udeladt af diagrammet.
 
-## Vigtige designvalg
+## Designvalg
 
-**To slags identifikatorer.** `id` er et internt heltal, som bruges i relationer, fordi det er hurtigt i SQLite. `uid` er en stabil, ikke-gætbar identifikator (ULID), som bruges i URL'er, eksport og backup. Fortløbende heltal i preview-URL'er ville afsløre, hvor mange registreringer der findes, og gøre det let at prøve sig frem.
+**Billedgrænsen i lag.** Felterne `image_limit` og `image_limit_mode` findes på `event_persons`/`event_bands` (niveau 1), `persons`/`bands` (niveau 2) og `events` (niveau 3). Standarden (niveau 4) ligger i indstillingerne. `arv` betyder "ingen værdi her". Grænsen tælles pr. person/band pr. `images.event_id`, så flere fotograferinger under samme begivenhed ikke kan omgå den. Håndhævelsen sker i PHP i en transaktion med låsning (se `02-wordpress-arkitektur.md`).
 
-**Femsbilledgrænsen sidder i databasen.** Triggers tæller aktive billeder pr. person/band pr. `event_id`. Fordi grænsen tælles på begivenheden og ikke på fotograferingen, kan den ikke omgås ved at oprette flere fotograferinger. Den håndhæves også ved flytning af et billede og ved gendannelse fra papirkurven. API og UI validerer også, så du får en venlig fejlmeddelelse, før databasen siger nej.
+**Billeder er WordPress-vedhæftninger.** `images` peger på en vedhæftning (`attachment_id`) og tilføjer Fotoindeks' egne oplysninger: begivenhed, fotografering, billedtekst, synlighed og et valgfrit link til originalen i Jottacloud. Ét billede kan markeres med mange personer og bands uden at blive uploadet flere gange.
 
-**Fotograferingsstatus** udledes af data og gemmes i `status_cached`, så filtrering er hurtig:
-1. `individuel`, hvis personen er markeret på et billede eller er deltager med `participation='individuel'` i en begivenhed eller fotografering.
-2. ellers `gruppe`, hvis personen er deltager med `participation='gruppe'`.
-3. ellers `ukendt_begivenhed`, hvis det er sat manuelt.
+**Arkivlinks i én tilknytningstabel.** `archive_link_targets` erstatter de fem separate tabeller fra den tidligere model. Et link gemmes én gang (unik `url_hash`). Ændres linket, slår det igennem overalt.
+
+**To slags identifikatorer.** `id` bruges internt. `uid` (ULID) bruges i eksport, backup og billedadresser. Preview-URL'er bruger læsbare `slug`'s ("ida-marstrand"), men adgang afgøres altid af synligheden, aldrig af om man kender adressen.
+
+**Fotograferingsstatus** beregnes af data og gemmes i `status_cached`:
+1. `individuel`, hvis personen er markeret på et billede eller deltager med `individuel` i en begivenhed eller fotografering.
+2. ellers `gruppe`, hvis personen deltager med `gruppe`.
+3. ellers den manuelle `status_override`, fx `ukendt_begivenhed`.
 4. ellers `relateret`.
 
-`status_override` kan sætte status manuelt (hurtig oprettelse, bulk edit) og vises med mærket "manuel". At et band er fotograferet, ændrer aldrig medlemmernes status. Det kræver en eksplicit markering.
+At et band er fotograferet, ændrer aldrig medlemmernes status.
 
-**Historik bevares.** Medlemskaber har start/slut og `is_current`. Et klubskift er en ny række, og den gamle bliver stående.
+**Historik bevares.** Medlemskaber har start/slut og `is_current`. Skift giver en ny række.
 
-**Datoer med usikker præcision** gemmes som år/måned/dag hver for sig plus en sorteringsnøgle (`2019-07-00` = juli 2019, `2019-00-00` = kun årstal, `NULL` = ukendt).
+**Datoer med usikker præcision**: år/måned/dag hver for sig plus `sort_date`.
 
-**Synlighed** findes på alle entiteter og på relationerne (medlemskaber, deltagelser). Preview viser kun en relation, hvis *både* relationen *og* begge ender er synlige (eller begrænsede for navnet). Dermed kan en privat person aldrig afsløres via et synligt band.
+**Synlighed** findes på alle entiteter og relationer. Preview viser en relation, kun hvis relationen og begge ender er synlige. Sorteringen `utf8mb4_da_0900_ai_ci` på navne giver korrekt A–Å-rækkefølge og accent-ufølsomme match.
 
-**Søgeindekset** (`search_index`, FTS5 trigram) vedligeholdes af applikationen. Den normaliserer: små bogstaver, diakritiske tegn fjernet, og danske bogstaver gemmes i flere varianter (`møller moller moeller`, `århus arhus aarhus`, `æble aeble`), og søgeordet normaliseres på samme måde. Indekset dækker navne, aliasser og en kort kontekst (bands, klubber, partier, kategorier, tags, steder, årstal). Søgeresultatets forklaring ("medlem af Lavvande") bygges bagefter ud fra den kolonne, der matchede. Søgeord på 1–2 tegn bruger præfiks-opslag på `sort_name`.
-
-**Tal til dashboard og statistik** (`event_count`, `image_count`, `first_photo_date`, `last_photo_date` på personer/bands samt `stats_cache`) holdes opdaterede af applikationen ved hver skrivning, så visninger ikke skal tælle hele tabeller.
-
-**Soft delete.** `deleted_at` er sat for poster i papirkurven. Sletning af en person rører ikke begivenheder og arkivlinks. Kun relationsrækkerne fjernes, og først ved permanent sletning.
+**Soft delete.** `deleted_at` er sat for poster i papirkurven. Permanent sletning af en person fjerner kun personens egne relationer, aldrig begivenheder, arkivlinks eller billeder, som andre bruger.

@@ -11,7 +11,7 @@ Administrationen er bygget som en tre-kolonne-arbejdsflade (navigation | liste |
 1. Tryk `/` og skriv "marstr".
 2. Efter 150 ms ses resultater grupperet som Personer, Bands og Begivenheder. Hvert resultat har en forklaring: *Ida Marstrand – navn*, *Lavvande – medlem: Ida Marstrand*.
 3. Hvert personresultat viser status direkte i listen: ● individuelt fotograferet, ◐ som del af gruppe, ○ relateret / ikke bekræftet, samt seneste fotografering og antal begivenheder.
-4. `Enter` åbner profilen. Begivenhederne står kronologisk med de nyeste først, hver som én kompakt række: dato, navn, sted, op til fem thumbnails og knappen "Album ↗".
+4. `Enter` åbner profilen. Begivenhederne står kronologisk med de nyeste først, hver som én kompakt række: dato, navn, sted, de første fem billeder (antallet er en indstilling), "Vis alle 34", hvis der er flere, og knappen "Album ↗" til Jottacloud.
 
 ## Hurtig oprettelse (afsnit 23)
 
@@ -20,7 +20,7 @@ Knappen **+ Ny** (eller `N`) åbner en smal formular øverst i listen, ikke en n
 1. **Navn** – mens du skriver, vises mulige dubletter nedenunder ("Findes allerede: Ida Marstrand, sanger, Lavvande"). Klik på et forslag for at åbne den eksisterende person i stedet.
 2. **Kategori** – valgfri, autocomplete på tværs af under- og overkategorier.
 3. **Status** – tre knapper: *Individuelt* · *I gruppe* · *Ikke bekræftet* (standard).
-4. **Arkivlink** – valgfrit. Indsætter du en Jottacloud-adresse, genkendes udbyderen. Findes linket i forvejen, vises "Linket bruges allerede på 3 profiler – genbrug".
+4. **Arkivlink** – valgfrit. Indsætter du en Jottacloud-adresse manuelt, genkendes udbyderen. Findes linket i forvejen, vises "Linket bruges allerede på 3 profiler – genbrug".
 5. **Gem** (`Ctrl+Enter`). Personen åbnes i højre kolonne, klar til at få flere oplysninger.
 
 **Flere navne på én gang:** Feltet "Indsæt liste" tager ét navn pr. linje. Hver linje får et af tre mærker: *Ny*, *Findes (eksakt)* eller *Mulig dublet (92 %)*. Du vælger pr. linje, og først derefter oprettes noget.
@@ -32,10 +32,14 @@ Fra en bandprofil eller begivenhed vælger du **Registrér koncert**, som åbner
 1. **Band og begivenhed** – vælg eller opret bandet, vælg eller opret begivenheden (fx "Nordlys Festival 2025"). Serien foreslås automatisk ud fra navnet.
 2. **Medlemmer** – bandets nuværende medlemmer står med afkrydsning for "fotograferet individuelt". Tidligere medlemmer kan foldes ud. Mangler et medlem, kan det oprettes direkte i listen.
 3. **Fælles link** – indsæt Jottacloud-albummets adresse én gang. Det knyttes til begivenheden, bandet og de afkrydsede medlemmer, men lagres kun én gang.
-4. **Udvalgte billeder** – fem pladser til bandet og fem pr. afkrydset medlem. Tælleren viser "3 / 5". Den sjette plads findes ikke. Et billede kan markeres med flere personer, og tælleren opdateres for hver af dem.
+4. **Billeder** – træk filer ind (flere ad gangen), eller vælg dem. Hvert billede markeres med bandet og/eller medlemmer. Tælleren viser den gældende grænse og dens kilde, fx "Bandet 3 / 5 (standard)" og "Ida 12 / 20 (sat for Ida ved Nordlys 2025)". Grænsen kan ændres direkte her for netop denne begivenhed. Et billede markeret med flere personer tæller hos hver af dem.
 5. **Synlighed** – en samlet oversigt over, hvad preview vil vise. Alt er privat, indtil du vælger andet.
 
-**Gem** udfører hele registreringen som én atomisk batch. Fejler noget (fx billedgrænsen), gemmes intet, og trinnet med problemet markeres.
+**Gem** udfører hele registreringen som én transaktion. Filerne uploades først, men knyttes til profilerne samtidig. Fejler noget (fx billedgrænsen), gemmes intet, og trinnet med problemet markeres.
+
+## Billedgrænse i lag
+
+På begivenheder, personer og bands findes feltet **Billedgrænse** med tre valg: *Arv* (standard), *Tal* eller *Ingen grænse*. Under Indstillinger sættes standarden for hele arkivet og antallet af billeder, der vises pr. begivenhed på en profil. Ved et billede vises altid, hvilken grænse der gælder, og hvorfra den kommer.
 
 ## Preview
 
@@ -46,6 +50,7 @@ Fra administrationen åbner **Vis som preview** den samme side gennem det samme 
 ## Tomme tilstande og fejl
 
 - Ingen begivenheder: "Ingen registrerede fotograferinger endnu. + Tilføj begivenhed".
-- Billede kan ikke vises: en grå pladsholder med kameraikon og "Åbn i arkiv ↗".
-- Billedgrænse nået: knappen "Tilføj billede" bliver inaktiv med forklaringen "5 af 5 billeder fra denne begivenhed".
+- Billedfil mangler på serveren: en grå pladsholder med kameraikon og evt. "Åbn original i Jottacloud ↗".
+- Billedgrænse nået: knappen "Tilføj billede" bliver inaktiv med forklaringen "5 af 5 – standardgrænse" og et link til "Hæv grænsen for denne begivenhed".
+- Grænse sænket under antallet af billeder: "7 af 5 – over grænsen". Intet slettes, men der kan ikke tilføjes flere.
 - Manglende valgfrie felter behandles ikke som fejl og vises bare ikke.

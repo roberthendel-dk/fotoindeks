@@ -1,0 +1,21 @@
+# Beslutningslog
+
+Ændringer i forhold til kravspecifikationen (`docs/kravspecifikation.md`). Hvor denne log og specifikationen er uenige, gælder loggen.
+
+| Dato | Beslutning | Erstatter i specifikationen |
+|---|---|---|
+| 26.11.2026 | Løsningen skal på sigt ligge på et webhotel hos Simply.com. | Afsnit 43 og 48 (Cloudflare) |
+| 02.12.2026 | **Fotoindeks bygges som et WordPress-tema og et WordPress-plugin** på en ny WordPress-installation hos Simply.com (PHP 8.4 og MySQL 8). Cloudflare Workers og D1 udgår. | Afsnit 43, 48 og 49 (Wrangler, D1) |
+| 02.12.2026 | **Billeder uploades** af fotografen selv til WordPress. WordPress laver automatisk thumbnails. Der uploades webversioner, ikke originaler. | Afsnit 2 ("Der skal ikke uploades billeder"), 16 og 17 (eksterne billedadresser) |
+| 02.12.2026 | **Jottacloud bruges kun via manuelle links.** Ingen API, ingen visning af billeder fra Jottacloud, ingen automatisk linktest. | Afsnit 13, 14 og 17 (direkte visning, test af billedlinks) |
+| 02.12.2026 | **Billedgrænsen er en indstilling i lag.** Det mest specifikke niveau vinder: person/band ved en begivenhed → person/band → begivenhed → standard for hele arkivet. Hvert niveau kan være et tal eller "ingen grænse". | Afsnit 15 og 42 (fast grænse på fem) |
+| 02.12.2026 | **Visning er adskilt fra grænsen.** Profiler viser de første *N* billeder pr. begivenhed (standard 5, også en indstilling) og derefter "Vis alle". | Afsnit 18 og 40 ("op til fem thumbnails") |
+
+## Fortsat gældende fra specifikationen
+
+Personregister, bands, organisationer, historiske relationer, begivenheder, serier og fotograferinger, fotograferingsstatus, søgning, filtre, bulk edit, import/eksport, dubletkontrol, statistik, synlighed, preview med adgangskontrol, papirkurv, design, tilgængelighed og acceptkriterierne i afsnit 50 (tilpasset de nye beslutninger, se `02-wordpress-arkitektur.md`).
+
+## Åbent
+
+- Ny WordPress-installation er antaget. Skal den ligge på et subdomæne (fx `fotoindeks.ditdomæne.dk`) eller sit eget domæne?
+- Uklarhederne i `01-uklarheder.md` mangler stadig dit svar.
