@@ -12,6 +12,19 @@
   .pv-imgs { display:grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
   .pv-imgs.n1 { grid-template-columns: minmax(0, 420px); }
   .pv-imgs.n3 { grid-template-columns: repeat(3, 1fr); max-width: 72%; }
+.pv-person-hero { display:grid; grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); gap: 48px; align-items: end; padding-bottom: 34px; border-bottom: 1px solid var(--line); }
+  .pv-person-hero .lead { aspect-ratio: 4/3; border-radius: 4px; }
+  .pv-person-hero .lead::before { width: 22%; left: 39%; top: 16%; }
+  .pv-person-hero .lead::after { width: 50%; left: 25%; height: 46%; }
+  .pv-person-hero .cat { margin: 0 0 8px; color: var(--ink-3); font-size: 13px; }
+  .pv-person-hero h1 { font: 300 60px/1 var(--sans); letter-spacing: -0.035em; margin: 0 0 16px; }
+  .pv-person-hero .lede { font-size: 16px; line-height: 1.6; color: var(--ink-2); margin: 0 0 20px; max-width: 46ch; }
+  .kv { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 0 32px; margin: 0; padding-top: 16px; border-top: 1px solid var(--line); }
+  .kv dt { font-size: 12px; color: var(--ink-3); } .kv dd { margin: 2px 0 0; font-weight: 600; font-size: 15px; }
+  .pv-ev { grid-template-columns: 140px 1fr; padding: 26px 0; }
+  .pv-ev h3 { font: 600 18px var(--sans); letter-spacing: -0.01em; }
+  .pv-imgs { gap: 10px; }
+  @media (max-width: 800px) { .pv-person-hero { grid-template-columns: 1fr; gap: 20px; } .pv-person-hero h1 { font-size: 42px; } .pv-ev { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body class="pv">
@@ -20,25 +33,25 @@
   <nav><a href="preview-liste.html">← Arkiv</a><a href="#">Bands</a><a href="#">Kontakt</a><button class="btn sm ghost" type="button" data-theme-toggle>Lys/mørk</button></nav>
 </div></header>
 <main class="pv-main">
-  <section style="display:grid;grid-template-columns:240px 1fr;gap:36px;padding-bottom:26px;border-bottom:1px solid var(--line)">
-    <div class="ph t2 port"></div>
-    <div style="align-self:end">
-      <div class="muted" style="font-size:11.5px;text-transform:uppercase;letter-spacing:.1em">Musik · Sangere · Sangskrivere</div>
-      <h1 style="font:600 40px/1.05 var(--serif);margin:6px 0 10px;letter-spacing:-.015em">Ida Marstrand</h1>
-      <p style="max-width:58ch;color:var(--ink-2);margin:0 0 14px">Sanger og sangskriver, forsanger i Lavvande siden 2016 og solist siden 2021. Fotograferet til koncerter, festivaler og portrætsessioner.</p>
-      <div class="facts" style="margin:0">
-        <span><b>Band</b><a href="#">Lavvande</a> (2016–)</span>
-        <span><b>Fotograferet</b>2016–2025</span>
-        <span><b>Begivenheder</b>14</span>
-      </div>
-      <div style="margin-top:16px;display:flex;gap:8px"><a class="btn primary" href="#">Kontakt fotografen</a><a class="btn" href="#">Album: Nordlys 2025 ↗</a></div>
+  <section class="pv-person-hero">
+    <div class="ph t2 lead"></div>
+    <div class="txt">
+      <p class="cat">Musik, sangere og sangskrivere</p>
+      <h1>Ida Marstrand</h1>
+      <p class="lede">Sanger og sangskriver, forsanger i Lavvande siden 2016 og solist siden 2021. Fotograferet til koncerter, festivaler og portrætsessioner.</p>
+      <dl class="kv">
+        <div><dt>Band</dt><dd><a href="#">Lavvande</a>, 2016–</dd></div>
+        <div><dt>Fotograferet</dt><dd>2016–2025</dd></div>
+        <div><dt>Begivenheder</dt><dd>14</dd></div>
+      </dl>
+      <div style="display:flex;gap:8px;margin-top:22px"><a class="btn primary" href="#">Kontakt fotografen</a><a class="btn" href="#">Album: Nordlys 2025 ↗</a></div>
     </div>
   </section>
 
   <section>
     <div class="pv-ev">
       <div class="d">4. juli 2025</div>
-      <div><h3>Nordlys Festival 2025</h3><div class="s">Strandscenen, Næstved · med Lavvande</div>
+      <div><h3>Nordlys Festival 2025</h3><div class="s">Strandscenen, Næstved, med Lavvande</div>
         <div class="pv-imgs n3"><div class="ph stage"></div><div class="ph t4"></div><div class="ph t5"></div></div></div>
     </div>
     <div class="pv-ev">
@@ -53,7 +66,7 @@
     </div>
     <div class="pv-ev">
       <div class="d">17. nov 2023</div>
-      <div><h3>Lavvande – udsolgt koncert</h3><div class="s">Pakhuset, København · ingen billeder vist</div></div>
+      <div><h3>Lavvande – udsolgt koncert</h3><div class="s">Pakhuset, København, ingen billeder vist</div></div>
     </div>
   </section>
 

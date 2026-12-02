@@ -4,6 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Overblik – Fotoindeks</title>
 <link rel="stylesheet" href="styles.css"><script src="app.js" defer></script>
+<style>.recent{margin-bottom:22px}.strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}.strip figure{margin:0}.strip .ph{aspect-ratio:4/3}.strip figcaption{font-size:12px;color:var(--ink-3);margin-top:6px;line-height:1.35}.strip figcaption b{color:var(--ink);font-weight:600}</style>
 </head>
 <body>
 <div class="app two">
@@ -13,7 +14,7 @@
       <div class="page-head">
         <div>
           <h1>Overblik</h1>
-          <p>Opdateret for 2 min. siden · tal beregnes uden dobbelttælling på tværs af relationer</p>
+          <p>Opdateret for 2 min. siden, tal beregnes uden dobbelttælling på tværs af relationer</p>
         </div>
         <div style="display:flex;gap:8px;align-items:center">
           <label class="search" style="width:320px"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input placeholder="Søg i hele arkivet …" aria-label="Søg"><kbd>/</kbd></label>
@@ -29,14 +30,26 @@
         <div><b>1.731</b><span>Begivenheder</span><small>2.418 fotograferinger</small></div>
       </div>
 
+      <section class="recent">
+        <div class="section-h" style="margin-bottom:10px"><h2>Senest tilføjede billeder</h2><a class="muted" href="oversigt.html">Se alle billeder</a></div>
+        <div class="strip">
+          <figure><div class="ph stage"></div><figcaption><b>Ida Marstrand</b><br>Nordlys Festival 2025</figcaption></figure>
+          <figure><div class="ph t4"></div><figcaption><b>Jonas Brix</b><br>Nordlys Festival 2025</figcaption></figure>
+          <figure><div class="ph t2"></div><figcaption><b>Hanne Overgaard</b><br>Valgmøde, Næstved</figcaption></figure>
+          <figure><div class="ph t1"></div><figcaption><b>Ahmad Nasser</b><br>Premiere, Vinterlys</figcaption></figure>
+          <figure><div class="ph wide stage"></div><figcaption><b>Lavvande</b><br>Nordlys Festival 2025</figcaption></figure>
+          <figure><div class="ph t5"></div><figcaption><b>Freja Holm-Lauridsen</b><br>DJ-teltet, Nordlys</figcaption></figure>
+        </div>
+      </section>
+
       <div class="grid3" style="grid-template-columns: 1.25fr 1fr 1fr">
         <section class="panel">
-          <div class="panel-h"><h3>Senest redigeret</h3><a class="muted" href="personer.html">Alle →</a></div>
+          <div class="panel-h"><h3>Senest redigeret</h3><a class="muted" href="personer.html">Alle</a></div>
           <table class="t">
             <tbody>
-              <tr><td><span class="st ind"></span></td><td><b>Ida Marstrand</b><div class="muted">3 billeder tilføjet · Nordlys Festival 2025</div></td><td class="r num muted">14:02</td></tr>
-              <tr><td><span class="st ind"></span></td><td><b>Lavvande</b> <span class="tag">band</span><div class="muted">Medlemskab ændret · Malte Riis</div></td><td class="r num muted">13:47</td></tr>
-              <tr><td><span class="st grp"></span></td><td><b>Selma Krogh</b><div class="muted">Status: gruppe → individuel foreslået</div></td><td class="r num muted">i går</td></tr>
+              <tr><td><span class="st ind"></span></td><td><b>Ida Marstrand</b><div class="muted">3 billeder tilføjet, Nordlys Festival 2025</div></td><td class="r num muted">14:02</td></tr>
+              <tr><td><span class="st ind"></span></td><td><b>Lavvande</b> <span class="tag">band</span><div class="muted">Medlemskab ændret, Malte Riis</div></td><td class="r num muted">13:47</td></tr>
+              <tr><td><span class="st grp"></span></td><td><b>Selma Krogh</b><div class="muted">Foreslået status: individuelt fotograferet</div></td><td class="r num muted">i går</td></tr>
               <tr><td><span class="st ind"></span></td><td><b>Kasper Vind</b><div class="muted">Ny klub: Kystby FC (2022–)</div></td><td class="r num muted">i går</td></tr>
               <tr><td><span class="st rel"></span></td><td><b>Sigrid Aasted</b><div class="muted">Oprettet via liste (8 navne)</div></td><td class="r num muted">24. nov</td></tr>
               <tr><td><span class="st ind"></span></td><td><b>Folkemøde-serien</b> <span class="tag">serie</span><div class="muted">2 begivenheder samlet</div></td><td class="r num muted">22. nov</td></tr>
@@ -60,7 +73,7 @@
         </section>
 
         <section class="panel">
-          <div class="panel-h"><h3>Arkivet</h3><a class="muted" href="statistik.html">Statistik →</a></div>
+          <div class="panel-h"><h3>Arkivet</h3><a class="muted" href="statistik.html">Statistik</a></div>
           <div class="panel-b">
             <div class="hbars">
               <div class="lbl">Bands<div class="bar"><i style="width:42%"></i></div></div><span class="num">212</span>
@@ -72,15 +85,15 @@
           </div>
           <div class="panel-h" style="border-top:1px solid var(--line)"><h3>Senest oprettet</h3></div>
           <div class="panel-b" style="display:grid;gap:6px">
-            <div><b>Oliver Tang</b> <span class="muted">· komiker · i dag</span></div>
-            <div><b>Kystfestival 2026</b> <span class="muted">· begivenhed · i går</span></div>
-            <div><b>Brix &amp; Bølgen</b> <span class="muted">· band · 24. nov</span></div>
+            <div><b>Oliver Tang</b> <span class="muted">· komiker, i dag</span></div>
+            <div><b>Kystfestival 2026</b> <span class="muted">· begivenhed, i går</span></div>
+            <div><b>Brix &amp; Bølgen</b> <span class="muted">· band, 24. nov</span></div>
           </div>
         </section>
       </div>
 
       <section class="panel" style="margin-top:16px">
-        <div class="panel-h"><h3>Webhotel</h3><span class="muted" style="font-size:12px">Simply.com · Standard Suite</span></div>
+        <div class="panel-h"><h3>Webhotel</h3><span class="muted" style="font-size:12px">Simply.com, Standard Suite</span></div>
         <div class="panel-b grid3">
           <div><div class="muted" style="font-size:11.5px">Billeder</div><b class="serif" style="font-size:16px">3,1 GB</b> <span class="muted">af 20 GB</span><div class="bar" style="margin-top:5px"><i style="width:16%"></i></div></div>
           <div><div class="muted" style="font-size:11.5px">Database</div><b class="serif" style="font-size:16px">46 MB</b> <span class="muted">MySQL 8</span><div class="bar" style="margin-top:5px"><i style="width:2%"></i></div></div>
