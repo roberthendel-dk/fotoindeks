@@ -382,3 +382,14 @@ table.t tr.sel td { background: var(--select); }
 .ph:has(.star) { outline: 2px solid var(--mark); outline-offset: 2px; }
 .ph.empty { border-radius: 3px; border: 1px dashed var(--ink-4); color: var(--ink-3); background: transparent; box-shadow: none; }
 .ph.broken { background: var(--line-2); box-shadow: none; }
+
+/* Rundere billeder (02.12.2026) */
+.ph { border-radius: 8px; }
+.ph.empty, .ph.broken { border-radius: 8px; }
+.thumbs .ph, .ev .ph { border-radius: 6px; }
+.gcard .ph, .gcard .ini-big, .pv-imgs .ph, .strip .ph, .it .ph { border-radius: 10px; }
+.detail-head .ph, .av, .av .ph { border-radius: 8px; }
+.pv-row .av, .pv-row .av .ph { border-radius: 10px; }
+.icard { border-radius: 10px; }
+.icard .ph { border-radius: 0; }
+.ph:has(.star) { outline-offset: 3px; }
