@@ -57,7 +57,7 @@ CREATE TABLE {p}locations (
   country_code CHAR(2) NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (id), UNIQUE KEY uq_uid (uid), UNIQUE KEY uq_place (name, city, country_code)
+  PRIMARY KEY (id), UNIQUE KEY uq_uid (uid), UNIQUE KEY uq_place (name, city, country_code), KEY k_city (city)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ============================================================
@@ -216,7 +216,7 @@ CREATE TABLE {p}person_tags (
   CONSTRAINT fk_pt_person FOREIGN KEY (person_id) REFERENCES {p}persons(id) ON DELETE CASCADE,
   CONSTRAINT fk_pt_tag FOREIGN KEY (tag_id) REFERENCES {p}tags(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
--- {p}band_tags, {p}organization_tags, {p}event_tags: samme mønster som person_tags.
+-- {p}band_tags, {p}organization_tags, {p}event_tags: samme mønster som person_tags. {p}image_tags er defineret under billeder.
 
 -- ============================================================
 -- Begivenheder, serier, fotograferinger
@@ -251,6 +251,7 @@ CREATE TABLE {p}events (
   deleted_at DATETIME NULL,
   PRIMARY KEY (id), UNIQUE KEY uq_uid (uid), UNIQUE KEY uq_slug (slug),
   KEY k_date (sort_date), KEY k_series (series_id), KEY k_location (location_id), KEY k_year (start_year),
+  KEY k_type (event_type_id), KEY k_name (name),
   CONSTRAINT fk_ev_series FOREIGN KEY (series_id) REFERENCES {p}event_series(id) ON DELETE SET NULL,
   CONSTRAINT fk_ev_type FOREIGN KEY (event_type_id) REFERENCES {p}event_types(id) ON DELETE SET NULL,
   CONSTRAINT fk_ev_loc FOREIGN KEY (location_id) REFERENCES {p}locations(id) ON DELETE SET NULL
@@ -345,6 +346,8 @@ CREATE TABLE {p}images (
   attachment_id BIGINT UNSIGNED NOT NULL,            -- wp_posts.ID for vedhæftningen (filen og dens størrelser)
   caption VARCHAR(500) NULL,
   photo_year SMALLINT NULL, photo_month TINYINT NULL, photo_day TINYINT NULL,
+  sort_date CHAR(10) NULL,                           -- fotodato, ellers begivenhedens dato ('YYYY-MM-DD', 00 = ukendt)
+  location_id BIGINT UNSIGNED NULL,                  -- arves fra begivenheden, kan overstyres
   event_id BIGINT UNSIGNED NULL,                     -- NULL = gruppen "Uden begivenhed"
   photoshoot_id BIGINT UNSIGNED NULL,
   archive_link_id BIGINT UNSIGNED NULL,              -- valgfrit link til originalen i Jottacloud
@@ -354,7 +357,8 @@ CREATE TABLE {p}images (
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   deleted_at DATETIME NULL,
   PRIMARY KEY (id), UNIQUE KEY uq_uid (uid), UNIQUE KEY uq_attachment (attachment_id),
-  KEY k_event (event_id, deleted_at),
+  KEY k_event (event_id, deleted_at), KEY k_date (sort_date), KEY k_location (location_id),
+  CONSTRAINT fk_img_loc FOREIGN KEY (location_id) REFERENCES {p}locations(id) ON DELETE SET NULL,
   CONSTRAINT fk_img_event FOREIGN KEY (event_id) REFERENCES {p}events(id) ON DELETE RESTRICT,
   CONSTRAINT fk_img_shoot FOREIGN KEY (photoshoot_id) REFERENCES {p}photoshoots(id) ON DELETE SET NULL,
   CONSTRAINT fk_img_link FOREIGN KEY (archive_link_id) REFERENCES {p}archive_links(id) ON DELETE SET NULL
@@ -372,6 +376,13 @@ CREATE TABLE {p}image_bands (
   PRIMARY KEY (image_id, band_id), KEY k_band (band_id, sort_order),
   CONSTRAINT fk_ib_image FOREIGN KEY (image_id) REFERENCES {p}images(id) ON DELETE CASCADE,
   CONSTRAINT fk_ib_band FOREIGN KEY (band_id) REFERENCES {p}bands(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE {p}image_tags (
+  image_id BIGINT UNSIGNED NOT NULL, tag_id BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (image_id, tag_id), KEY k_tag (tag_id),
+  CONSTRAINT fk_it_image FOREIGN KEY (image_id) REFERENCES {p}images(id) ON DELETE CASCADE,
+  CONSTRAINT fk_it_tag FOREIGN KEY (tag_id) REFERENCES {p}tags(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Primære referencebilleder (FK tilføjes efter images-tabellen)

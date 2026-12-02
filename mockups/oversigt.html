@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Billedoversigt – Fotoindeks</title>
+<link rel="stylesheet" href="styles.css"><script src="app.js" defer></script>
+<style>
+  .tb { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; padding:12px 0; border-bottom:1px solid var(--line); }
+  .tb label { font-size:11.5px; color: var(--ink-3); display:flex; gap:6px; align-items:center; }
+  .tb select { height:28px; width:auto; }
+  .grp { display:flex; align-items:baseline; gap:10px; padding:18px 0 8px; border-bottom:1px solid var(--line); margin-bottom:10px; }
+  .grp h2 { margin:0; font:600 16px var(--serif); }
+  .grp .n { font: 11.5px var(--mono); color: var(--ink-3); }
+  .grp .tg { margin-left:auto; font-size:12px; color: var(--ink-3); }
+  .ig { display:grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 12px; }
+  .it .ph { aspect-ratio: 3/2; }
+  .it .c { font-size: 11.5px; color: var(--ink-3); margin-top: 4px; line-height: 1.35; }
+  .it .c b { color: var(--ink); font-weight: 600; }
+  .it .also { font-size: 10.5px; color: var(--ink-3); border:1px solid var(--line); padding:0 4px; border-radius:2px; display:inline-block; margin-top:3px; }
+</style>
+</head>
+<body>
+<div class="app two">
+  <aside class="side" data-active="billeder"></aside>
+  <main class="col main">
+    <div class="page" style="max-width:1240px">
+      <div class="page-head" style="margin-bottom:0;border-bottom:0;padding-bottom:6px">
+        <div><h1>Oversigt</h1><p>Samme sortering, gruppering og filtre for personer, bands, begivenheder og billeder</p></div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <select class="input" style="width:auto;height:28px" aria-label="Gemte visninger"><option>Gemte visninger …</option><option>Musik i Næstved, nyeste først</option><option>Portrætter 2025 pr. person</option></select>
+          <button class="btn sm" type="button">Gem visning</button>
+          <button class="btn sm" type="button">Eksportér</button>
+        </div>
+      </div>
+
+      <div class="seg" role="tablist" style="margin:8px 0 4px"><button type="button">Personer</button><button type="button">Bands</button><button type="button">Organisationer</button><button type="button">Begivenheder</button><button class="on" type="button">Billeder</button></div>
+
+      <div class="tb">
+        <label>Gruppér efter <select class="input"><option>Person</option><option>Band</option><option>Begivenhed</option><option>Serie</option><option>År</option><option>Måned</option><option>Sted</option><option>By</option><option>Tag</option><option>Kategori</option><option>Ingen</option></select></label>
+        <label>Sortér efter <select class="input"><option>År ↓ nyeste</option><option>Dato</option><option>Begivenhed</option><option>Sted</option><option>Person</option><option>Tag</option></select></label>
+        <label>derefter <select class="input"><option>Sted A–Å</option><option>Dato ↓</option><option>Begivenhed A–Å</option><option>—</option></select></label>
+        <span style="width:1px;height:20px;background:var(--line)"></span>
+        <div class="chips">
+          <span class="chip on">Tag: portræt, presse <span class="x">×</span></span>
+          <span class="chip on">År: 2024–2025 <span class="x">×</span></span>
+          <span class="chip on">By: Næstved <span class="x">×</span></span>
+          <span class="chip">+ Filter</span>
+        </div>
+        <span class="muted" style="margin-left:auto;font-size:12px"><b style="color:var(--ink)">27</b> billeder i 4 grupper</span>
+      </div>
+
+      <section>
+        <div class="grp"><h2><a href="person.html">Ida Marstrand</a></h2><span class="n">11 billeder</span><span class="tg">Sanger · Lavvande</span></div>
+        <div class="ig">
+          <div class="it"><div class="ph t1"></div><div class="c"><b>2025</b> · Kulturhuset<br>Portrætsession, Næstved</div></div>
+          <div class="it"><div class="ph t2"></div><div class="c"><b>2025</b> · Kulturhuset<br>Portrætsession, Næstved</div></div>
+          <div class="it"><div class="ph stage"></div><div class="c"><b>2025</b> · Strandscenen<br>Nordlys Festival 2025</div><span class="also">også under Jonas Brix</span></div>
+          <div class="it"><div class="ph t4"></div><div class="c"><b>2025</b> · Strandscenen<br>Nordlys Festival 2025</div></div>
+          <div class="it"><div class="ph t5"></div><div class="c"><b>2024</b> · Rådhushallen<br>Byens Kulturpris</div></div>
+          <div class="it"><div class="ph t2"></div><div class="c"><b>2024</b> · Rådhushallen<br>Byens Kulturpris</div></div>
+        </div>
+        <p style="margin:8px 0 0;font-size:12px"><a href="#" class="muted">Vis alle 11 →</a></p>
+      </section>
+
+      <section>
+        <div class="grp"><h2>Jonas Brix</h2><span class="n">6 billeder</span><span class="tg">Guitarist · Lavvande, Brix &amp; Bølgen</span></div>
+        <div class="ig">
+          <div class="it"><div class="ph stage"></div><div class="c"><b>2025</b> · Strandscenen<br>Nordlys Festival 2025</div><span class="also">også under Ida Marstrand</span></div>
+          <div class="it"><div class="ph t4"></div><div class="c"><b>2025</b> · Strandscenen<br>Nordlys Festival 2025</div></div>
+          <div class="it"><div class="ph t1"></div><div class="c"><b>2024</b> · Havnen<br>Pressefoto, Brix &amp; Bølgen</div></div>
+          <div class="it"><div class="ph t5"></div><div class="c"><b>2024</b> · Havnen<br>Pressefoto, Brix &amp; Bølgen</div></div>
+        </div>
+      </section>
+
+      <section>
+        <div class="grp"><h2>Hanne Overgaard</h2><span class="n">8 billeder</span><span class="tg">Landspolitiker · Centrumlisten</span></div>
+        <div class="ig">
+          <div class="it"><div class="ph t2"></div><div class="c"><b>2025</b> · Rådhuspladsen<br>Valgmøde, Næstved</div></div>
+          <div class="it"><div class="ph t4"></div><div class="c"><b>2025</b> · Rådhuspladsen<br>Valgmøde, Næstved</div></div>
+          <div class="it"><div class="ph t1"></div><div class="c"><b>2024</b> · Byrådssalen<br>Pressemøde om budget</div></div>
+        </div>
+        <p style="margin:8px 0 0;font-size:12px"><a href="#" class="muted">Vis alle 8 →</a></p>
+      </section>
+
+      <section>
+        <div class="grp"><h2 class="muted">Uden markeret person</h2><span class="n">3 billeder</span><span class="tg">Stemningsbilleder</span></div>
+        <div class="ig">
+          <div class="it"><div class="ph wide t5"></div><div class="c"><b>2025</b> · Strandparken<br>Nordlys Festival 2025</div></div>
+          <div class="it"><div class="ph wide stage"></div><div class="c"><b>2025</b> · Strandparken<br>Nordlys Festival 2025</div></div>
+        </div>
+      </section>
+
+      <p class="muted" style="font-size:12px;margin-top:22px">Et billede med flere personer vises under hver af dem, men tælles kun én gang i alt (27). Valgene huskes i adressen, så visningen kan bogmærkes.</p>
+    </div>
+  </main>
+</div>
+</body>
+</html>

@@ -10,9 +10,10 @@
 | [03-jottacloud.md](03-jottacloud.md) | Kun manuelle links |
 | [04-datamodel.md](04-datamodel.md) | ER-diagram (Mermaid) og designvalg |
 | [schema-mysql.sql](schema-mysql.sql) | MySQL-skema til pluginet |
+| [06-sortering-og-filtre.md](06-sortering-og-filtre.md) | Sortering, gruppering og filtre i alle oversigter, inkl. ny billedoversigt |
 | [05-brugeroplevelse.md](05-brugeroplevelse.md) | Hurtig oprettelse, musikarbejdsgang, billedupload, preview |
 | [`../../tests/fase1/`](../../tests/fase1) | Kørbar specifikation af billedgrænsen: `php tests/fase1/billedgraense_spec.php` |
-| [`../../mockups/`](../../mockups) | 16 mockups i lys og mørk tilstand. Åbn `mockups/index.html` |
+| [`../../mockups/`](../../mockups) | 17 mockups i lys og mørk tilstand. Åbn `mockups/index.html` |
 
 ## Det har jeg brug for fra dig før fase 2
 

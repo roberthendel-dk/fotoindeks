@@ -82,6 +82,8 @@ Tabellerne for bands/organisationer/begivenheders kategorier og tags, fotografer
 
 **Billeder er WordPress-vedhæftninger.** `images` peger på en vedhæftning (`attachment_id`) og tilføjer Fotoindeks' egne oplysninger: begivenhed, fotografering, billedtekst, synlighed og et valgfrit link til originalen i Jottacloud. Ét billede kan markeres med mange personer og bands uden at blive uploadet flere gange.
 
+**Billeder kan sorteres selvstændigt.** `images` har egen `sort_date` og `location_id` (arvet fra begivenheden, kan overstyres) og egne tags (`image_tags`), så billedoversigten kan sorteres og grupperes efter dato, år, sted og tag (se `06-sortering-og-filtre.md`).
+
 **Arkivlinks i én tilknytningstabel.** `archive_link_targets` erstatter de fem separate tabeller fra den tidligere model. Et link gemmes én gang (unik `url_hash`). Ændres linket, slår det igennem overalt.
 
 **To slags identifikatorer.** `id` bruges internt. `uid` (ULID) bruges i eksport, backup og billedadresser. Preview-URL'er bruger læsbare `slug`'s ("ida-marstrand"), men adgang afgøres altid af synligheden, aldrig af om man kender adressen.

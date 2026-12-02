@@ -9,6 +9,7 @@
 | 02.12.2026 | **Billeder uploades** af fotografen selv til WordPress. WordPress laver automatisk thumbnails. Der uploades webversioner, ikke originaler. | Afsnit 2 ("Der skal ikke uploades billeder"), 16 og 17 (eksterne billedadresser) |
 | 02.12.2026 | **Jottacloud bruges kun via manuelle links.** Ingen API, ingen visning af billeder fra Jottacloud, ingen automatisk linktest. | Afsnit 13, 14 og 17 (direkte visning, test af billedlinks) |
 | 02.12.2026 | **Billedgrænsen er en indstilling i lag.** Det mest specifikke niveau vinder: person/band ved en begivenhed → person/band → begivenhed → standard for hele arkivet. Hvert niveau kan være et tal eller "ingen grænse". | Afsnit 15 og 42 (fast grænse på fem) |
+| 02.12.2026 | **Alle oversigter kan sorteres, grupperes og filtreres** på begivenhed, person, band, organisation, tag, dato, år, sted, by, kategori m.m., i både admin og preview. Der kommer en ny oversigt over billeder, og tags kan også sættes på billeder (se `06-sortering-og-filtre.md`). | Afsnit 22 (udvidet) |
 | 02.12.2026 | **Visning er adskilt fra grænsen.** Profiler viser de første *N* billeder pr. begivenhed (standard 5, også en indstilling) og derefter "Vis alle". | Afsnit 18 og 40 ("op til fem thumbnails") |
 
 ## Fortsat gældende fra specifikationen
