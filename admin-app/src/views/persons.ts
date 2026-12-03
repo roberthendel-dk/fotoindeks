@@ -3,6 +3,9 @@ import { api, ApiError, config, type CategoryNode, type Duplicate, type Person, 
 import { $, $$, COMMON_COUNTRIES, countryName, debounce, esc, fmtNum, fmtSortDate, initials, LETTERS } from '../util.js';
 import { confirmDialog, legend, statusDot, STATUS_LABEL, toast, VIS_LABEL, visBadge } from '../ui.js';
 import { loadCategories, navigate, store } from '../main.js';
+import { bindSeg, editMembership, endMembership, fmtPeriod, formDialog, membershipFields, PART_OPTIONS, pickEntity, readMembership, seg as segCtl, segValue as segVal, visCell, visSelect } from '../rel.js';
+import { outsideLine } from './bands.js';
+import type { Membership } from '../api.js';
 
 interface Filters {
   q: string;
@@ -339,6 +342,7 @@ function renderView(p: Person): void {
       <div><b>${p.counts.events}</b><span>Begivenheder</span></div>
       <div><b>${p.counts.images}</b><span>Billeder</span></div>
     </div>
+    ${outsideLine(p.perspectives.gk, p.perspectives.pub, p.counts.events)}
     <div class="section">${statusNote}
       <dl class="dl" style="margin-top:12px">
         ${row('Fulde navn', [p.first_name, p.middle_name, p.last_name].filter(Boolean).join(' '))}
@@ -349,10 +353,12 @@ function renderView(p: Person): void {
         ${p.external_links.length ? `<dt>Eksterne links</dt><dd>${p.external_links.map((l) => `<div><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label || l.url)} ↗</a> ${visBadge(l.visibility)}</div>`).join('')}</dd>` : ''}
       </dl>
     </div>
+    ${relationsHtml(p)}
     ${p.description_public ? `<div class="section"><div class="section-h"><h2>Beskrivelse</h2>${p.description_visible ? visBadge(p.visibility) : visBadge('ikke_offentlig')}</div><p class="muted-2" style="margin:0;max-width:64ch;white-space:pre-line">${esc(p.description_public)}</p></div>` : ''}
     ${p.notes_internal ? `<div class="section"><div class="section-h"><h2>Interne noter</h2><span class="muted" style="font-size:12px">Vises aldrig udadtil</span></div><p class="muted-2" style="margin:0;max-width:64ch;white-space:pre-line">${esc(p.notes_internal)}</p></div>` : ''}
     <div class="section muted" style="font-size:12px">Oprettet ${esc(p.created_at.slice(0, 10))} · senest ændret ${esc(p.updated_at.slice(0, 16).replace(' ', ' kl. '))} (UTC)</div>`;
 
+  bindRelations(p);
   $('#d-edit')?.addEventListener('click', () => void select(p.uid, true));
   $('#d-back')?.addEventListener('click', () => void select(null));
   $('#d-trash')?.addEventListener('click', async () => {
@@ -374,6 +380,80 @@ function renderView(p: Person): void {
     toast('Status beregnes nu ud fra registreringerne');
     await refreshAfterChange(p.uid);
   }));
+}
+
+// ---------------------------------------------------------------- Relationer på personprofilen
+
+function relationsHtml(p: Person): string {
+  const groups = [...p.bands, ...p.organizations];
+  const mRow = (m: Membership) => {
+    const g = m.group!;
+    const path = m.kind === 'band' ? 'bands' : 'organisationer';
+    return `<tr data-mid="${m.id}" data-kind="${m.kind}" class="${m.is_current ? '' : 'former-row'}">
+      <td><a href="${esc(config.base + path + '/' + g.uid)}" data-link="${path}/${esc(g.uid)}"><b>${esc(g.name)}</b></a> <span class="tag">${m.kind === 'band' ? 'band' : 'organisation'}</span>${g.deleted ? ' <span class="badge">papirkurv</span>' : ''}</td>
+      <td>${esc([m.detail, m.role].filter(Boolean).join(', ') || '—')}</td>
+      <td class="num">${esc(fmtPeriod(m.start, m.end, m.is_current))}${m.is_current ? '' : ' <span class="muted">(tidligere)</span>'}</td>
+      <td>${visCell(m.visibility, m.visibility)}</td>
+      <td class="r" style="white-space:nowrap"><button class="btn sm ghost" type="button" data-m="edit">Ret</button>${m.is_current ? '<button class="btn sm ghost" type="button" data-m="end">Afslut</button>' : ''}<button class="btn sm ghost" type="button" data-m="remove" aria-label="Fjern">✕</button></td></tr>`;
+  };
+  const partLabel = (v: string | undefined) => (v ? store.meta?.participation[v as keyof NonNullable<typeof store.meta>['participation']] ?? v : '');
+  const actions = p.deleted ? '' : '<span style="display:flex;gap:6px">';
+  return `<div class="section" id="d-groups">
+      <div class="section-h"><h2>Bands og organisationer</h2>${actions ? actions + '<button class="btn sm" type="button" data-rel="band">+ Band</button><button class="btn sm" type="button" data-rel="organization">+ Organisation</button></span>' : ''}</div>
+      ${groups.length === 0 ? '<p class="muted" style="margin:4px 0">Ingen medlemskaber.</p>' : `<div class="tbl-wrap"><table class="t"><thead><tr><th>Band / organisation</th><th>Rolle</th><th>Periode</th><th>Synlighed</th><th></th></tr></thead><tbody>${groups.map(mRow).join('')}</tbody></table></div>`}
+    </div>
+    <div class="section" id="d-events">
+      <div class="section-h"><h2>Begivenheder (${p.events.length})</h2>${actions ? actions + '<button class="btn sm" type="button" data-rel="event">+ Begivenhed</button></span>' : ''}</div>
+      ${p.events.length === 0 ? '<p class="muted" style="margin:4px 0">Ikke registreret ved nogen begivenhed.</p>' : `<div class="tbl-wrap"><table class="t"><thead><tr><th>Dato</th><th>Begivenhed</th><th>Fotograferet</th><th>Synlighed</th></tr></thead><tbody>
+        ${p.events.map((e) => `<tr><td class="num" style="white-space:nowrap">${esc(e.event.date_label ?? '—')}</td>
+          <td><a href="${esc(config.base + 'begivenheder/' + e.event.uid)}" data-link="begivenheder/${esc(e.event.uid)}"><b>${esc(e.event.name)}</b></a>${e.photoshoots?.length ? `<div class="muted" style="font-size:12px">${esc(e.photoshoots.join(', '))}</div>` : ''}${e.event.deleted ? ' <span class="badge">papirkurv</span>' : ''}</td>
+          <td>${esc(partLabel(e.participation))}${e.via_shoot_only ? ' <span class="muted">(via fotografering)</span>' : ''}</td><td>${visCell(e.visibility, e.effective)}</td></tr>`).join('')}
+      </tbody></table></div>`}
+    </div>`;
+}
+
+function bindRelations(p: Person): void {
+  const reload = () => refreshAfterChange(p.uid);
+  const groups = [...p.bands, ...p.organizations];
+  $('#d-groups')?.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button[data-m]') as HTMLButtonElement | null;
+    if (!b) return;
+    const tr = b.closest('tr[data-mid]') as HTMLElement;
+    const m = groups.find((x) => String(x.id) === tr.dataset.mid && x.kind === tr.dataset.kind);
+    if (!m) return;
+    void guarded(async () => {
+      if (b.dataset.m === 'edit' && (await editMembership(m, `${m.group!.name}: ${p.display_name}`))) { toast('Gemt'); await reload(); }
+      if (b.dataset.m === 'end' && (await endMembership(m, `${p.display_name} i ${m.group!.name}`))) { toast('Afsluttet – historikken er bevaret'); await reload(); }
+      if (b.dataset.m === 'remove') {
+        if (!(await confirmDialog('Fjern helt?', 'Brug kun "Fjern" til fejlregistreringer. Brug "Afslut", hvis personen er stoppet, så historikken bevares.', 'Fjern', true))) return;
+        await api(`/memberships/${m.kind}/${m.id}`, { method: 'DELETE' });
+        toast('Fjernet');
+        await reload();
+      }
+    });
+  });
+  for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-rel]')) {
+    b.addEventListener('click', () => void guarded(async () => {
+      const kind = b.dataset.rel as 'band' | 'organization' | 'event';
+      if (kind === 'event') {
+        const ev = await pickEntity(['event'], `Tilføj ${p.display_name} til en begivenhed`, { exclude: p.events.map((x) => x.event.uid) });
+        if (!ev?.uid) return;
+        const ok = await formDialog(`${p.display_name} ved ${ev.name}`, `<div class="field"><label>Fotograferet</label>${segCtl('part', PART_OPTIONS, 'individuel')}</div><div class="field"><label>Synlighed for deltagelsen</label>${visSelect('visibility', 'ikke_offentlig')}</div>`, 'Tilføj', async (form) => {
+          await api(`/events/${ev.uid}/persons`, { method: 'POST', body: { person: p.uid, participation: segVal(form, 'part') || 'individuel', visibility: (form.querySelector('[name="visibility"]') as HTMLSelectElement).value } });
+        }, { onOpen: (form) => bindSeg(form) });
+        if (ok) { toast('Tilføjet til begivenheden'); await reload(); }
+        return;
+      }
+      const g = await pickEntity([kind], `Tilføj ${p.display_name} til ${kind === 'band' ? 'et band' : 'en organisation'}`, { create: true });
+      if (!g) return;
+      const ok = await formDialog(`${p.display_name} i ${g.name}${g.uid ? '' : ' (ny)'}`, membershipFields(kind, null), 'Tilføj', async (form) => {
+        const groupUid = g.uid ?? (await api<{ uid: string }>(kind === 'band' ? '/bands' : '/organizations', { method: 'POST', body: { name: g.name } })).uid;
+        g.uid = groupUid;
+        await api(`/memberships/${kind}`, { method: 'POST', body: { person: p.uid, group: groupUid, ...readMembership(form) } });
+      }, { wide: true });
+      if (ok) { toast('Medlemskabet er tilføjet'); await reload(); }
+    }));
+  }
 }
 
 function row(label: string, value: string | null | undefined): string {

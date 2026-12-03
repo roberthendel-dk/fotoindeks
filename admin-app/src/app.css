@@ -106,3 +106,41 @@ dialog.fi-dialog .d-f { padding: 12px 20px; border-top: 1px solid var(--line); d
 .filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
 .filters select { width: 100%; }
 .field > .btn, .field > div + .btn { justify-self: start; }
+
+/* ---- Fase 3: relationer ---- */
+.alpha button[data-n="#"] { width: 30px; white-space: nowrap; }
+.alpha.years { gap: 2px 4px; }
+.alpha.years button { width: auto; padding: 2px 6px; font-family: var(--mono); }
+.row .lock { color: var(--ink-4); font-size: 9px; margin-right: 2px; }
+dialog.fi-dialog.wide { width: min(780px, 96vw); }
+dialog.fi-dialog .d-b { max-height: min(70vh, 720px); overflow: auto; }
+dialog.fi-dialog .d-sub, .steps h3 { font: 600 12px var(--sans); color: var(--ink-3); margin: 16px 0 6px; }
+dialog.picker .d-b { min-height: 260px; }
+.pick-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; }
+.pick-list button.pick { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 8px 10px; border-radius: 6px; cursor: pointer; }
+.pick-list button.pick:hover, .pick-list button.pick:focus-visible { background: var(--select); outline: none; }
+.pick-list button.pick.create { color: var(--ink-2); border-top: 1px dashed var(--line); border-radius: 0; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.steps > li { border-bottom: 1px solid var(--line-2); padding-bottom: 10px; }
+.steps > li:last-child { border-bottom: 0; }
+.steps > li.later { opacity: .65; }
+.pickbox { min-height: 30px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+details.former { margin-top: 8px; }
+details.former summary { cursor: pointer; color: var(--ink-3); font-size: 12px; padding: 4px 0; }
+details.former table.t td { color: var(--ink-2); }
+.tbl-wrap { overflow-x: auto; }
+.tbl-wrap table.t th { position: static; }
+.empty-inline { border: 1px dashed var(--line); border-radius: var(--r); padding: 16px; display: grid; gap: 4px; }
+.kpis.kpis-2 { margin-top: -6px; }
+.kpis a { color: inherit; text-decoration: none; }
+.kpis a:hover b { text-decoration: underline; }
+ul.plain { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+select.input.sm { height: 26px; font-size: 12px; padding: 0 6px; }
+tr.former-row td { color: var(--ink-3); }
+.part-table .seg button { padding: 0 8px; height: 24px; }
+.part-table tr.band-row td { background: var(--panel); }
+.part-table select.input { height: 26px; width: auto; font-size: 12px; }
+@media (max-width: 760px) {
+  .rep-row[data-rep="ccm"] { grid-template-columns: 1fr 1fr !important; }
+}
+.part-table .eff { font-size: 11px; color: var(--ink-3); margin-top: 2px; }

@@ -3,8 +3,11 @@ import { api, config, type CategoryNode, type Meta } from './api.js';
 import { esc } from './util.js';
 import { toast } from './ui.js';
 import { renderOverview } from './views/overview.js';
-import { renderPersons, personsKey } from './views/persons.js';
+import { renderPersons } from './views/persons.js';
 import { renderCategories } from './views/categories.js';
+import { renderBands } from './views/bands.js';
+import { renderOrganizations } from './views/organizations.js';
+import { renderEvents } from './views/events.js';
 
 export const store: { meta: Meta | null; categories: CategoryNode[] } = { meta: null, categories: [] };
 
@@ -17,10 +20,16 @@ const ICONS: Record<string, string> = {
   overblik: '<path d="M3 3h7v7H3zM14 3h7v4h-7zM14 11h7v10h-7zM3 14h7v7H3z"/>',
   personer: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
   kategorier: '<path d="M4 6h16M4 12h10M4 18h6"/>',
+  bands: '<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2 20c.8-3 3-5 6-5s5.2 2 6 5M12 18c.9-2 2.4-3 4-3 3 0 5.2 2 6 5"/>',
+  organisationer: '<path d="M4 21V5l8-3 8 3v16M9 21v-5h6v5M8 9h2M14 9h2M8 13h2M14 13h2"/>',
+  begivenheder: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
 };
 const MENU: [string, string, string][] = [
   ['overblik', 'Overblik', ''],
   ['personer', 'Personer', 'personer'],
+  ['bands', 'Bands', 'bands'],
+  ['organisationer', 'Organisationer', 'organisationer'],
+  ['begivenheder', 'Begivenheder', 'begivenheder'],
   ['kategorier', 'Kategorier', 'kategorier'],
 ];
 
@@ -51,11 +60,12 @@ async function route(): Promise<void> {
   const path = currentPath();
   const [section = ''] = path.split('/');
   const active = section === '' ? 'overblik' : section;
-  const view = section === 'personer' ? 'personer' : section === 'kategorier' ? 'kategorier' : section === '' ? 'overblik' : 'ukendt';
-  const mountKey = view === 'personer' ? 'personer:' + personsKey() : view;
+  const known = ['personer', 'kategorier', 'bands', 'organisationer', 'begivenheder'];
+  const view = section === '' ? 'overblik' : known.includes(section) ? section : 'ukendt';
+  const threeCol = ['personer', 'bands', 'organisationer', 'begivenheder'].includes(view);
 
   if (mountedView !== active) {
-    app.className = 'app' + (view === 'personer' ? '' : ' two');
+    app.className = 'app' + (threeCol ? '' : ' two');
     app.innerHTML = shell(active);
   }
   app.removeAttribute('aria-busy');
@@ -64,12 +74,14 @@ async function route(): Promise<void> {
     if (view === 'overblik') await renderOverview(target);
     else if (view === 'personer') await renderPersons(target, path.split('/').slice(1), mountedView === active);
     else if (view === 'kategorier') await renderCategories(target);
+    else if (view === 'bands') await renderBands(target, path.split('/').slice(1));
+    else if (view === 'organisationer') await renderOrganizations(target, path.split('/').slice(1));
+    else if (view === 'begivenheder') await renderEvents(target, path.split('/').slice(1));
     else target.innerHTML = `<main class="col main"><div class="detail-empty"><div><b>Siden findes ikke</b><a href="${esc(config.base)}" data-link="">Til overblikket</a></div></div></main>`;
   } catch (e) {
     toast((e as Error).message, true);
   }
   mountedView = active;
-  void mountKey;
 }
 
 function applyTheme(theme: string): void {

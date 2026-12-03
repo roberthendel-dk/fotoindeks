@@ -64,6 +64,8 @@ export interface CategoryNode {
   sort_order: number;
   is_active: boolean;
   person_count: number;
+  band_count: number;
+  organization_count: number;
   children?: CategoryNode[];
 }
 
@@ -116,6 +118,10 @@ export interface Person {
   visibility: Visibility;
   basic_only: boolean;
   counts: { events: number; images: number; first_photo: string | null; last_photo: string | null };
+  perspectives: { gk: Perspective; pub: Perspective };
+  bands: Membership[];
+  organizations: Membership[];
+  events: EventLink[];
   deleted: boolean;
   created_at: string;
   updated_at: string;
@@ -136,6 +142,10 @@ export interface Meta {
   visibility: Record<Visibility, string>;
   alias_types: Record<string, string>;
   sorts: Record<string, string>;
+  event_types: { id: number; name: string }[];
+  organization_types: { id: number; name: string }[];
+  participation: Record<Participation, string>;
+  shoot_types: Record<string, string>;
   settings: Record<string, unknown>;
 }
 
@@ -147,5 +157,105 @@ export interface Overview {
   categories: number;
   recent_created: { uid: string; display_name: string; profession: string | null; status: StatusValue; at: string }[];
   recent_updated: { uid: string; display_name: string; profession: string | null; status: StatusValue; at: string }[];
+  relations: { bands: number; organizations: number; events: number; photoshoots: number; events_without_participants: number; events_without_date: number; recent_events: { uid: string; name: string; sort_date: string | null; visibility: Visibility }[] };
   activity: { action: string; entity_type: string; entity_uid: string | null; summary: string; created_at: string; user_name: string | null }[];
 }
+
+// ---- Fase 3: relationer
+
+export type Participation = 'individuel' | 'gruppe' | 'relateret';
+export interface DateParts { year: number | null; month: number | null; day: number | null }
+export interface ImageLimit { mode: 'arv' | 'tal' | 'ubegraenset'; value: number | null; default?: number }
+export interface Ref { uid: string; name: string; visibility?: Visibility; deleted?: boolean }
+
+export interface Membership {
+  id: number;
+  kind: 'band' | 'organization';
+  role: string | null;
+  detail: string | null;
+  start: DateParts;
+  end: DateParts;
+  is_current: boolean;
+  notes: string | null;
+  visibility: Visibility;
+  person?: { uid: string; name: string; status: StatusValue; visibility: Visibility; images: number; deleted: boolean };
+  group?: Ref;
+}
+
+export interface EventLink {
+  event: { uid: string; name: string; sort_date: string | null; date_label: string | null; visibility: Visibility; deleted: boolean };
+  visibility: Visibility;
+  effective: Visibility;
+  participation?: Participation;
+  image_limit?: ImageLimit;
+  photoshoots?: string[];
+  via_shoot_only?: boolean;
+  location?: string | null;
+  individual_members?: string[];
+}
+
+export interface Perspective { status?: StatusValue | null; events: number; images: number; first_photo: string | null; last_photo: string | null }
+
+export interface BandListItem {
+  uid: string; name: string; genre: string | null; country: string | null; founded_year: number | null; dissolved_year: number | null;
+  members_current: number; members_former: number; event_count: number; image_count: number; last_photo_date: string | null;
+  visibility: Visibility; letter: string; match?: string;
+}
+
+export interface Band {
+  uid: string; slug: string; name: string; genre: string | null; country: string | null; founded_year: number | null; dissolved_year: number | null;
+  aliases: { alias: string; type: string }[]; categories: { uid: string; name: string }[]; tags: string[];
+  description_public: string | null; description_visible: boolean; notes_internal: string | null;
+  image_limit: ImageLimit; visibility: Visibility; basic_only: boolean;
+  members: Membership[]; events: EventLink[];
+  counts: { admin: Perspective; gk: Perspective; pub: Perspective };
+  deleted: boolean; created_at: string; updated_at: string;
+}
+
+export interface OrgListItem {
+  uid: string; name: string; type: string | null; country: string | null; city: string | null;
+  members_current: number; event_count: number; visibility: Visibility; letter: string; match?: string;
+}
+
+export interface Organization {
+  uid: string; slug: string; name: string; type: { id: number; name: string } | null; country: string | null; city: string | null;
+  aliases: string[]; categories: { uid: string; name: string }[]; tags: string[];
+  description_public: string | null; description_visible: boolean; notes_internal: string | null;
+  visibility: Visibility; basic_only: boolean; members: Membership[]; events: EventLink[];
+  deleted: boolean; created_at: string; updated_at: string;
+}
+
+export interface EventListItem {
+  uid: string; name: string; sort_date: string | null; date_label: string | null; year: number | null;
+  type: string | null; location: string | null; series: string | null; persons: number; bands: number; visibility: Visibility; match?: string;
+}
+
+export interface EventPerson {
+  person: { uid: string; name: string; status: StatusValue; visibility: Visibility; deleted: boolean };
+  participation: Participation; visibility: Visibility; effective: Visibility; image_limit: ImageLimit; images: number; notes: string | null;
+}
+export interface EventBand {
+  band: Ref; visibility: Visibility; effective: Visibility; image_limit: ImageLimit; images: number;
+  members: { uid: string; name: string; role: string | null; is_current: boolean; participation: Participation | null }[];
+}
+export interface Photoshoot {
+  uid: string; name: string; shoot_type: string | null; date: DateParts; notes_internal: string | null; visibility: Visibility;
+  persons: { uid: string; name: string; participation: Participation; visibility: Visibility }[];
+  bands: { uid: string; name: string; visibility: Visibility }[];
+  organizations: { uid: string; name: string; visibility: Visibility }[];
+}
+
+export interface EventDetail {
+  uid: string; slug: string; name: string; type: { id: number; name: string } | null; series: { uid: string; name: string } | null;
+  start: DateParts; end: DateParts; sort_date: string | null; date_label: string | null;
+  location: { uid: string; name: string; city: string | null; country: string | null; label: string } | null;
+  organizer: string | null; tags: string[]; description_public: string | null; description_visible: boolean; notes_internal: string | null;
+  image_limit: ImageLimit; visibility: Visibility;
+  persons: EventPerson[]; bands: EventBand[]; organizations: { organization: Ref; visibility: Visibility; effective: Visibility }[];
+  photoshoots: Photoshoot[];
+  summary: { individuel: number; gruppe: number; relateret: number; bands: number; organizations: number; images: number };
+  series_events: { uid: string; name: string; year: number | null; participants: number; visibility: Visibility }[];
+  deleted: boolean; created_at: string; updated_at: string;
+}
+
+export interface LookupHit { uid: string; name: string; sub: string | null; type: 'person' | 'band' | 'organization' | 'event'; exact: boolean }
