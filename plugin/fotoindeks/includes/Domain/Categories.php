@@ -22,7 +22,9 @@ final class Categories
         $p = Db::t('persons');
         $rows = $wpdb->get_results(
             "SELECT c.id, c.uid, c.parent_id, c.name, c.sort_order, c.is_active,
-                    (SELECT COUNT(*) FROM {$pc} x JOIN {$p} pp ON pp.id = x.person_id AND pp.deleted_at IS NULL WHERE x.category_id = c.id) AS person_count
+                    (SELECT COUNT(*) FROM {$pc} x JOIN {$p} pp ON pp.id = x.person_id AND pp.deleted_at IS NULL WHERE x.category_id = c.id) AS person_count,
+                    (SELECT COUNT(*) FROM " . Db::t('band_categories') . ' x JOIN ' . Db::t('bands') . " b ON b.id = x.band_id AND b.deleted_at IS NULL WHERE x.category_id = c.id) AS band_count,
+                    (SELECT COUNT(*) FROM " . Db::t('organization_categories') . ' x JOIN ' . Db::t('organizations') . " o ON o.id = x.organization_id AND o.deleted_at IS NULL WHERE x.category_id = c.id) AS organization_count
              FROM {$c} c WHERE c.deleted_at IS NULL ORDER BY c.sort_order, c.name",
             ARRAY_A
         ) ?: [];
@@ -44,6 +46,8 @@ final class Categories
             'sort_order' => (int) $r['sort_order'],
             'is_active' => (bool) (int) $r['is_active'],
             'person_count' => (int) $r['person_count'],
+            'band_count' => (int) $r['band_count'],
+            'organization_count' => (int) $r['organization_count'],
         ];
         $out = [];
         foreach ($byParent[0] ?? [] as $top) {

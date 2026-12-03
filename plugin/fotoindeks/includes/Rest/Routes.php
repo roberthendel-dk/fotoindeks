@@ -3,8 +3,15 @@ declare(strict_types=1);
 
 namespace Fotoindeks\Rest;
 
+use Fotoindeks\Domain\Bands;
 use Fotoindeks\Domain\Categories;
+use Fotoindeks\Domain\Events;
+use Fotoindeks\Domain\Lookup;
+use Fotoindeks\Domain\Memberships;
+use Fotoindeks\Domain\Organizations;
+use Fotoindeks\Domain\Participation;
 use Fotoindeks\Domain\Persons;
+use Fotoindeks\Domain\Places;
 use Fotoindeks\Domain\Status;
 use Fotoindeks\Domain\Tags;
 use Fotoindeks\Domain\ValidationError;
@@ -33,10 +40,14 @@ final class Routes
             'statuses' => Status::LABELS,
             'visibility' => ['ikke_offentlig' => 'Ikke-offentlig', 'godkendte' => 'Kun godkendte', 'offentlig' => 'Offentlig'],
             'alias_types' => ['tidligere_navn' => 'Tidligere navn', 'stavemaade' => 'Stavemåde', 'kunstnernavn' => 'Kunstnernavn', 'andet' => 'Andet'],
+            'event_types' => Events::types(),
+            'organization_types' => Organizations::types(),
+            'participation' => ['individuel' => 'Individuelt', 'gruppe' => 'I gruppe', 'relateret' => 'Ikke bekræftet'],
+            'shoot_types' => ['portraet' => 'Portræt', 'koncert' => 'Koncert', 'gruppe' => 'Gruppe', 'presse' => 'Presse', 'sport' => 'Sport', 'reportage' => 'Reportage', 'andet' => 'Andet'],
             'sorts' => ['navn' => 'Navn', 'efternavn' => 'Efternavn', 'seneste' => 'Seneste fotografering', 'foerste' => 'Første fotografering', 'begivenheder' => 'Antal begivenheder', 'billeder' => 'Antal billeder', 'oprettet' => 'Oprettet', 'aendret' => 'Senest ændret'],
             'settings' => Settings::all(),
         ]);
-        $r('/overview', 'GET', static fn(): array => Persons::overview());
+        $r('/overview', 'GET', static fn(): array => Persons::overview() + ['relations' => Lookup::counts()]);
 
         $r('/persons', 'GET', static fn(WP_REST_Request $q): array => Persons::list($q->get_query_params()));
         $r('/persons', 'POST', static function (WP_REST_Request $q): WP_REST_Response {
@@ -77,6 +88,96 @@ final class Routes
         $r('/categories/(?P<uid>[0-9A-HJKMNP-TV-Z]{26})/merge', 'POST', static fn(WP_REST_Request $q): array => Categories::merge((string) $q['uid'], (string) (self::body($q)['target'] ?? '')));
 
         $r('/tags', 'GET', static fn(): array => Tags::all());
+
+        // ---- Bands, organisationer og begivenheder: samme mønster som personer
+        $U = '(?P<uid>[0-9A-HJKMNP-TV-Z]{26})';
+        foreach (['bands' => Bands::class, 'organizations' => Organizations::class, 'events' => Events::class] as $path => $cls) {
+            $r("/{$path}", 'GET', static fn(WP_REST_Request $q): array => $cls::list($q->get_query_params()));
+            $r("/{$path}", 'POST', static fn(WP_REST_Request $q): WP_REST_Response => new WP_REST_Response($cls::get($cls::create(self::body($q))['uid']), 201));
+            $r("/{$path}/{$U}", 'GET', static fn(WP_REST_Request $q): array => $cls::get((string) $q['uid']));
+            $r("/{$path}/{$U}", 'PUT', static function (WP_REST_Request $q) use ($cls): array {
+                $cls::update((string) $q['uid'], self::body($q));
+                return $cls::get((string) $q['uid']);
+            });
+            $r("/{$path}/{$U}", 'DELETE', static function (WP_REST_Request $q) use ($cls): array {
+                $cls::trash((string) $q['uid']);
+                return ['trashed' => true];
+            });
+            $r("/{$path}/{$U}/restore", 'POST', static function (WP_REST_Request $q) use ($cls): array {
+                $cls::restore((string) $q['uid']);
+                return $cls::get((string) $q['uid']);
+            });
+        }
+        $r('/bands/duplicates', 'GET', static fn(WP_REST_Request $q): array => Bands::duplicates((string) $q->get_param('name'), $q->get_param('except') ? (string) $q->get_param('except') : null));
+        $r('/organizations/duplicates', 'GET', static fn(WP_REST_Request $q): array => Organizations::duplicates((string) $q->get_param('name'), $q->get_param('except') ? (string) $q->get_param('except') : null));
+        $r('/events/suggest', 'GET', static fn(WP_REST_Request $q): array => Events::suggest((string) $q->get_param('name'), is_numeric($q->get_param('year')) ? (int) $q->get_param('year') : null, $q->get_param('except') ? (string) $q->get_param('except') : null));
+
+        // ---- Medlemskaber (perioder i bands og organisationer)
+        foreach (['band', 'organization'] as $kind) {
+            $r("/memberships/{$kind}", 'POST', static fn(WP_REST_Request $q): WP_REST_Response => new WP_REST_Response(['id' => Memberships::add($kind, self::body($q))], 201));
+            $r("/memberships/{$kind}/(?P<id>\\d+)", 'PUT', static function (WP_REST_Request $q) use ($kind): array {
+                Memberships::update($kind, (int) $q['id'], self::body($q));
+                return ['saved' => true];
+            });
+            $r("/memberships/{$kind}/(?P<id>\\d+)", 'DELETE', static function (WP_REST_Request $q) use ($kind): array {
+                Memberships::remove($kind, (int) $q['id']);
+                return ['deleted' => true];
+            });
+        }
+
+        // ---- Deltagelse i begivenheder
+        $ev = static fn(WP_REST_Request $q): int => Events::idForUid((string) $q['uid']);
+        $r("/events/{$U}/persons", 'POST', static function (WP_REST_Request $q) use ($ev): array {
+            Participation::setPerson($ev($q), self::body($q));
+            return Events::get((string) $q['uid']);
+        });
+        $r("/events/{$U}/persons/(?P<person>[0-9A-HJKMNP-TV-Z]{26})", 'DELETE', static function (WP_REST_Request $q) use ($ev): array {
+            Participation::removePerson($ev($q), (string) $q['person']);
+            return Events::get((string) $q['uid']);
+        });
+        $r("/events/{$U}/bands", 'POST', static function (WP_REST_Request $q) use ($ev): array {
+            Participation::setBand($ev($q), self::body($q));
+            return Events::get((string) $q['uid']);
+        });
+        $r("/events/{$U}/bands/(?P<band>[0-9A-HJKMNP-TV-Z]{26})", 'DELETE', static function (WP_REST_Request $q) use ($ev): array {
+            Participation::removeBand($ev($q), (string) $q['band']);
+            return Events::get((string) $q['uid']);
+        });
+        $r("/events/{$U}/organizations", 'POST', static function (WP_REST_Request $q) use ($ev): array {
+            Participation::setOrganization($ev($q), self::body($q));
+            return Events::get((string) $q['uid']);
+        });
+        $r("/events/{$U}/organizations/(?P<org>[0-9A-HJKMNP-TV-Z]{26})", 'DELETE', static function (WP_REST_Request $q) use ($ev): array {
+            Participation::removeOrganization($ev($q), (string) $q['org']);
+            return Events::get((string) $q['uid']);
+        });
+        $r("/events/{$U}/visibility-all", 'POST', static function (WP_REST_Request $q) use ($ev): array {
+            Participation::setAllVisibility($ev($q), (string) (self::body($q)['visibility'] ?? ''));
+            return Events::get((string) $q['uid']);
+        });
+        $r("/events/{$U}/photoshoots", 'POST', static function (WP_REST_Request $q) use ($ev): WP_REST_Response {
+            Participation::createShoot($ev($q), self::body($q));
+            return new WP_REST_Response(Events::get((string) $q['uid']), 201);
+        });
+        $r("/photoshoots/{$U}", 'PUT', static function (WP_REST_Request $q): array {
+            Participation::updateShoot((string) $q['uid'], self::body($q));
+            return ['saved' => true];
+        });
+        $r("/photoshoots/{$U}", 'DELETE', static function (WP_REST_Request $q): array {
+            Participation::trashShoot((string) $q['uid']);
+            return ['trashed' => true];
+        });
+        $r('/concerts', 'POST', static fn(WP_REST_Request $q): WP_REST_Response => new WP_REST_Response(Participation::registerConcert(self::body($q)), 201));
+
+        // ---- Steder, serier og opslag
+        $r('/locations', 'GET', static fn(): array => Places::locations());
+        $r('/series', 'GET', static fn(): array => Places::series());
+        $r("/series/{$U}", 'PUT', static function (WP_REST_Request $q): array {
+            Places::updateSeries((string) $q['uid'], self::body($q));
+            return Places::series();
+        });
+        $r('/lookup', 'GET', static fn(WP_REST_Request $q): array => Lookup::find((string) $q->get_param('type'), (string) $q->get_param('q'), max(1, min(20, (int) ($q->get_param('limit') ?: 8)))));
+        $r('/search', 'GET', static fn(WP_REST_Request $q): array => Lookup::everything((string) $q->get_param('q')));
     }
 
     public static function canAdmin(): bool|\WP_Error

@@ -159,6 +159,10 @@ final class Persons
             return 'Alias';
         }
         if ($field === 'kontekst') {
+            $group = SearchIndex::firstMatch($q, SearchIndex::personGroups($id));
+            if ($group !== null) {
+                return $group;
+            }
             $tokens = array_filter(explode(' ', Text::fold($q)));
             foreach (self::categoriesFor([$id])[$id] ?? [] as $c) {
                 $hay = implode(' ', Text::variants($c['name']));
@@ -242,6 +246,14 @@ final class Persons
                 'first_photo' => $p['first_photo_date'],
                 'last_photo' => $p['last_photo_date'],
             ],
+            // Det samme set udefra – ikke-offentlige begivenheder tæller aldrig med her.
+            'perspectives' => [
+                'gk' => ['status' => $p['gk_status'], 'events' => (int) $p['gk_event_count'], 'images' => (int) $p['gk_image_count'], 'first_photo' => $p['gk_first_photo_date'], 'last_photo' => $p['gk_last_photo_date']],
+                'pub' => ['status' => $p['pub_status'], 'events' => (int) $p['pub_event_count'], 'images' => (int) $p['pub_image_count'], 'first_photo' => $p['pub_first_photo_date'], 'last_photo' => $p['pub_last_photo_date']],
+            ],
+            'bands' => Memberships::forPerson('band', $id),
+            'organizations' => Memberships::forPerson('organization', $id),
+            'events' => Participation::eventsForPerson($id),
             'deleted' => $p['deleted_at'] !== null,
             'created_at' => $p['created_at'],
             'updated_at' => $p['updated_at'],
@@ -297,6 +309,12 @@ final class Persons
             self::writeRelations($id, $clean);
             Status::refresh($id);
             SearchIndex::syncPerson($id);
+            if (isset($clean['row']['display_name'])) {
+                SearchIndex::syncEventsFor('person', $id);
+                foreach (self::bandIds($id) as $bid) {
+                    SearchIndex::syncBand($bid);
+                }
+            }
         });
         AuditLog::log('ret', 'person', $uid, 'Person ændret: ' . ($clean['row']['display_name'] ?? $uid), ['felter' => array_keys($data)]);
     }
@@ -318,6 +336,13 @@ final class Persons
         $wpdb->update(Db::t('persons'), ['deleted_at' => null, 'updated_at' => Db::now()], ['id' => $id]);
         SearchIndex::syncPerson($id);
         AuditLog::log('gendan', 'person', $uid, 'Person gendannet fra papirkurven');
+    }
+
+    /** @return list<int> */
+    private static function bandIds(int $personId): array
+    {
+        global $wpdb;
+        return array_map('intval', $wpdb->get_col($wpdb->prepare('SELECT DISTINCT band_id FROM ' . Db::t('band_memberships') . ' WHERE person_id = %d', $personId)) ?: []);
     }
 
     public static function idForUid(string $uid, bool $includeTrash = false): int

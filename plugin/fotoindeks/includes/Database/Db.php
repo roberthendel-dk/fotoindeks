@@ -32,6 +32,17 @@ final class Db
     public static function transaction(callable $fn)
     {
         global $wpdb;
+        // Indlejrede kald deltager i den ydre transaktion. MySQL ville ellers committe den ydre ved START TRANSACTION,
+        // så "alt eller intet" (fx indsæt liste og Registrér koncert) ikke holdt.
+        if (self::$depth > 0) {
+            self::$depth++;
+            try {
+                return $fn();
+            } finally {
+                self::$depth--;
+            }
+        }
+        self::$depth = 1;
         $wpdb->query('START TRANSACTION');
         try {
             $result = $fn();
@@ -40,7 +51,16 @@ final class Db
         } catch (\Throwable $e) {
             $wpdb->query('ROLLBACK');
             throw $e;
+        } finally {
+            self::$depth = 0;
         }
+    }
+
+    private static int $depth = 0;
+
+    public static function inTransaction(): bool
+    {
+        return self::$depth > 0;
     }
 
     /** @param list<int|string> $values */
