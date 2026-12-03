@@ -4,7 +4,7 @@ Et søgbart indeks over personer, bands, organisationer og begivenheder, som en 
 
 > Har jeg fotograferet denne person, hvornår har jeg gjort det, og hvor finder jeg billederne?
 
-**Status:** Fase 1 (arkitektur og design) afventer godkendelse. Se [`docs/fase1/`](docs/fase1/README.md) og [beslutningsloggen](docs/fase1/00-beslutninger.md).
+**Status:** Fase 2 (grundsystem) er færdig og afventer godkendelse. Se [statusrapporten](docs/fase2-status.md) og [LAESMIG for pluginet](plugin/fotoindeks/LAESMIG.md). Fase 1: [`docs/fase1/`](docs/fase1/README.md).
 
 ## Struktur
 
@@ -13,6 +13,9 @@ docs/kravspecifikation.md   Oprindelig kravspecifikation (ændringer i docs/fase
 docs/fase1/                 Beslutninger, uklarheder, arkitektur, datamodel, MySQL-skema, UX
 mockups/                    Statiske mockups – åbn mockups/index.html
 tests/fase1/                Kørbar specifikation af billedgrænsen (php)
+plugin/fotoindeks/          WordPress-pluginet (data, regler, REST, admin på /admin)
+admin-app/                  Admin-appen i TypeScript (bygges ind i pluginet)
+tests/unit, integration, e2e  Testsuiter
 ```
 
-Fra fase 2: `plugin/fotoindeks/`, `theme/fotoindeks-tema/` og `admin-app/`.
+Temaet (`theme/fotoindeks-tema/`) kommer i fase 5.
