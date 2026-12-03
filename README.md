@@ -4,7 +4,7 @@ Et søgbart indeks over personer, bands, organisationer og begivenheder, som en 
 
 > Har jeg fotograferet denne person, hvornår har jeg gjort det, og hvor finder jeg billederne?
 
-**Status:** Fase 2 (grundsystem) er færdig og afventer godkendelse. Se [statusrapporten](docs/fase2-status.md) og [LAESMIG for pluginet](plugin/fotoindeks/LAESMIG.md). Fase 1: [`docs/fase1/`](docs/fase1/README.md).
+**Status:** Fase 3 (relationer) er færdig og afventer godkendelse. Se [statusrapporten](docs/fase3-status.md) og [LAESMIG for pluginet](plugin/fotoindeks/LAESMIG.md). Fase 1: [`docs/fase1/`](docs/fase1/README.md).
 
 ## Struktur
 

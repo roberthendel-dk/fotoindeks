@@ -50,7 +50,7 @@ do_action('init');
 global $wpdb;
 $tables = $wpdb->get_col("SHOW TABLES LIKE '{$wpdb->prefix}fi_%'");
 check('44 tabeller oprettet', count($tables) === 44, (string) count($tables));
-check('migrationsversion er 2', (int) get_option(Migrator::OPTION) === 2, (string) get_option(Migrator::OPTION));
+check('migrationsversion er 3', (int) get_option(Migrator::OPTION) === 3, (string) get_option(Migrator::OPTION));
 check('43 standardkategorier (5 + 38)', (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}fi_categories") === 43);
 check('12 begivenhedstyper og 8 organisationstyper', (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}fi_event_types") === 12 && (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}fi_organization_types") === 8);
 check('Jottacloud er standardudbyder', $wpdb->get_var("SELECT name FROM {$wpdb->prefix}fi_archive_providers WHERE is_default = 1") === 'Jottacloud');
@@ -213,6 +213,9 @@ check('ubrugt kategori kan slettes', $st === 200, (string) $st);
 [$st, $ov] = rest('GET', '/overview');
 check('overblik tæller personer uden dobbelttælling', $st === 200 && $ov['persons'] === 7, (string) ($ov['persons'] ?? ''));
 check('audit-log registrerer handlinger', count($ov['activity']) > 0 && (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}fi_audit_log") >= 10);
+
+// ------------------------------------------------------------ Fase 3: relationer
+require __DIR__ . '/relations.php';
 
 wp_set_current_user(0);
 for ($i = 0; $i < 5; $i++) {

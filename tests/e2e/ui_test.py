@@ -182,6 +182,152 @@ with sync_playwright() as p:
 
     step("mørk tilstand og browserens frem/tilbage", dark_and_back)
 
+    # ---------------------------------------------------------------- Fase 3: relationer
+    def person_relations():
+        page.goto(BASE + "/admin/personer?q=marstrand")
+        page.locator("#p-list li.row").first.click()
+        expect(page.locator("#d-groups")).to_contain_text("Lavvande")
+        expect(page.locator("#d-events")).to_contain_text("Nordlys Festival 2025")
+        expect(page.locator("#d-events")).to_contain_text("Lukket pressemøde")
+        expect(page.locator("#p-detail")).to_contain_text("Set udefra")
+        page.screenshot(path=f"{OUT}/10-person-relationer.png", full_page=True)
+
+    step("personprofil: bands, begivenheder og tal set udefra", person_relations)
+
+    def band_profile():
+        page.click("nav.nav a:has-text('Bands')")
+        page.locator("#bands-list li.row", has_text="Lavvande").click()
+        expect(page.locator("#bands-detail h1")).to_have_text("Lavvande")
+        members = page.locator("#b-members")
+        expect(members).to_contain_text("Selma Krogh")
+        expect(members.locator("details.former summary")).to_contain_text("Tidligere medlemmer (2)")
+        page.screenshot(path=f"{OUT}/11-band.png", full_page=True)
+
+    step("bandprofil med nuværende og tidligere medlemmer", band_profile)
+
+    def band_add_member():
+        page.click("[data-act='add-existing']")
+        page.fill("dialog.picker input", "mette")
+        page.locator("dialog.picker button.pick", has_text="Mette Møller").click()
+        page.fill("dialog [name='detail']", "Kor")
+        page.fill("dialog [name='start_year']", "2025")
+        page.click("dialog button[type=submit]")
+        expect(page.locator(".toast")).to_contain_text("tilføjet")
+        expect(page.locator("#b-members")).to_contain_text("Mette Møller")
+        expect(page.locator("#b-members")).to_contain_text("2025 –")
+
+    step("tilføj eksisterende person som medlem med periode", band_add_member)
+
+    def band_end_member():
+        row = page.locator("#b-members tr", has_text="Mette Møller")
+        row.locator("button[data-m='end']").click()
+        page.fill("dialog [name='end_year']", "2026")
+        page.click("dialog button[type=submit]")
+        expect(page.locator(".toast")).to_contain_text("historikken")
+        expect(page.locator("#b-members details.former")).to_contain_text("Mette Møller")
+
+    step("afslut medlemskab: flyttes til tidligere medlemmer", band_end_member)
+
+    def band_new_person():
+        page.click("[data-act='add-new']")
+        page.fill("dialog [name='new_name']", "Rune Lavvand")
+        page.fill("dialog [name='detail']", "Saxofon")
+        page.click("dialog button[type=submit]")
+        expect(page.locator(".toast")).to_contain_text("oprettet")
+        expect(page.locator("#b-members")).to_contain_text("Rune Lavvand")
+
+    step("opret ny person direkte fra bandprofilen", band_new_person)
+
+    def band_search_member():
+        page.fill("#bands-q", "selma")
+        page.wait_for_timeout(600)
+        expect(page.locator("#bands-list li.row").first).to_contain_text("Medlem: Selma Krogh")
+        page.fill("#bands-q", "")
+        page.wait_for_timeout(400)
+
+    step("bandsøgning på medlem forklarer matchet", band_search_member)
+
+    def band_quick_dup():
+        page.locator("#bands-list").focus()
+        page.keyboard.press("n")
+        page.fill("#bands-qf [name='name']", "Lavande")
+        expect(page.locator("#bands-dup")).to_contain_text("Lavvande")
+        page.click("#bands-qcancel")
+
+    step("hurtig oprettelse af band advarer om dublet", band_quick_dup)
+
+    def event_page():
+        page.click("nav.nav a:has-text('Begivenheder')")
+        expect(page.locator("#begivenheder-nav button[data-n='2025']")).to_be_visible()
+        page.locator("#begivenheder-list li.row", has_text="Nordlys Festival 2025").click()
+        d = page.locator("#begivenheder-detail")
+        expect(d.locator("h1")).to_have_text("Nordlys Festival 2025")
+        expect(d).to_contain_text("4.–6. juli 2025")
+        expect(d.locator(".part-table")).to_contain_text("Lavvande")
+        expect(d.locator(".part-table")).to_contain_text("Freja Holm-Lauridsen")
+        expect(d.locator("#ev-shoots")).to_contain_text("Lavvande, Strandscenen")
+        page.screenshot(path=f"{OUT}/12-begivenhed.png", full_page=True)
+
+    step("begivenhedsside med deltagere, bands og fotograferinger", event_page)
+
+    def event_change_participation():
+        row = page.locator(".part-table tr[data-kind='person']", has_text="Selma Krogh")
+        row.locator("button[data-v='individuel']").click()
+        expect(page.locator(".toast")).to_contain_text("Gemt")
+        expect(page.locator(".part-table tr[data-kind='person']", has_text="Selma Krogh").locator("button[data-v='individuel']")).to_have_class("on")
+
+    step("skift deltagelse direkte i tabellen", event_change_participation)
+
+    def event_add_participant():
+        page.click("[data-act='add']")
+        page.fill("dialog.picker input", "oliver")
+        page.locator("dialog.picker button.pick", has_text="Oliver Tang").click()
+        expect(page.locator(".toast")).to_contain_text("tilføjet")
+        expect(page.locator(".part-table")).to_contain_text("Oliver Tang")
+
+    step("tilføj deltager via søgning", event_add_participant)
+
+    def event_add_shoot():
+        page.click("[data-act='shoot']")
+        page.fill("dialog [name='name']", "Comedy-scenen")
+        page.locator("dialog tr", has_text="Oliver Tang").locator("input[type=checkbox]").check()
+        page.click("dialog button[type=submit]")
+        expect(page.locator(".toast")).to_contain_text("oprettet")
+        expect(page.locator("#ev-shoots")).to_contain_text("Comedy-scenen")
+
+    step("opret fotografering med deltagere fra begivenheden", event_add_shoot)
+
+    def concert():
+        page.click(".colhead [data-action='concert']")
+        page.locator("dialog [data-pick='band']").click()
+        page.fill("dialog.picker input", "lyset")
+        page.locator("dialog.picker button.pick", has_text="Lyset Over Mosen").click()
+        page.fill("dialog [name='ev_name']", "Mosefestival 2019")
+        page.fill("dialog [name='ev_start_year']", "2019")
+        page.fill("dialog [name='ev_city']", "Ringsted")
+        page.click("#cc-add-member")
+        page.fill("dialog [name='m_name']", "Vera Mose")
+        page.fill("dialog [name='m_role']", "Violin")
+        page.screenshot(path=f"{OUT}/13-registrer-koncert.png")
+        page.click("dialog button[type=submit]")
+        expect(page.locator(".toast")).to_contain_text("Koncerten er registreret")
+        expect(page.locator("#begivenheder-detail h1")).to_have_text("Mosefestival 2019")
+        expect(page.locator(".part-table")).to_contain_text("Lyset Over Mosen")
+        expect(page.locator(".part-table")).to_contain_text("Vera Mose")
+
+    step("Registrér koncert: eksisterende band, ny begivenhed og nyt medlem", concert)
+
+    def organizations():
+        page.click("nav.nav a:has-text('Organisationer')")
+        page.locator("#organisationer-list li.row", has_text="Næstved Boldklub").click()
+        expect(page.locator("#o-members")).to_contain_text("Anfører")
+        expect(page.locator("#o-members details.former")).to_contain_text("Selma Krogh")
+
+        page.goto(BASE + "/admin/personer?q=N%C3%A6stved%20Boldklub")
+        expect(page.locator("#p-list li.row").first).to_contain_text("Tidligere tilknyttet Næstved Boldklub")
+
+    step("organisation med tidligere tilknytning; søgning finder personen via den tidligere klub", organizations)
+
     def mobile():
         m = ctx.new_page()
         m.set_viewport_size({"width": 390, "height": 844})

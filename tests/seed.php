@@ -72,3 +72,46 @@ foreach ($people as [$display, $first, $last, $prof, $cats, $status, $vis, $alia
     $n++;
 }
 echo "{$n} fiktive personer oprettet\n";
+
+// ------------------------------------------------------------ Fase 3: bands, organisationer, begivenheder (alt fiktivt)
+use Fotoindeks\Domain\Bands;
+use Fotoindeks\Domain\Events;
+use Fotoindeks\Domain\Memberships;
+use Fotoindeks\Domain\Organizations;
+use Fotoindeks\Domain\Participation;
+
+if ((int) $wpdb->get_var('SELECT COUNT(*) FROM ' . $wpdb->prefix . 'fi_bands') === 0) {
+    $pid = static fn(string $name): string => (string) $wpdb->get_var($wpdb->prepare('SELECT uid FROM ' . $wpdb->prefix . 'fi_persons WHERE display_name = %s', $name));
+    // Musikerne får deres status fra registreringerne i stedet for en manuel værdi.
+    foreach (['Ida Marstrand', 'Jonas Brix', 'Selma Krogh', 'Malte Riis', 'Anton Dahl', 'Freja Holm-Lauridsen'] as $name) {
+        Persons::update($pid($name), ['status_override' => null]);
+    }
+    $lav = Bands::create(['name' => 'Lavvande', 'genre' => 'Indiepop', 'country' => 'DK', 'founded_year' => 2016, 'visibility' => 'offentlig', 'categories' => [$cat('Bands')], 'aliases' => [['alias' => 'Lavvande & Co.', 'type' => 'tidligere_navn']]])['uid'];
+    foreach ([
+        ['Ida Marstrand', 'Vokal, keys', 2016, null], ['Jonas Brix', 'Bas', 2016, 2018], ['Jonas Brix', 'Guitar', 2018, null],
+        ['Selma Krogh', 'Bas', 2019, null], ['Malte Riis', 'Trommer', 2021, null], ['Anton Dahl', 'Trommer', 2016, 2021],
+    ] as [$who, $instr, $from, $to]) {
+        Memberships::add('band', ['person' => $pid($who), 'group' => $lav, 'detail' => $instr, 'start' => ['year' => $from], 'end' => ['year' => $to], 'visibility' => $who === 'Malte Riis' || $who === 'Anton Dahl' ? 'ikke_offentlig' : 'offentlig']);
+    }
+    Bands::create(['name' => 'Lyset Over Mosen', 'genre' => 'Folk', 'founded_year' => 2012, 'dissolved_year' => 2020, 'categories' => [$cat('Bands')]]);
+    $nb = Organizations::create(['name' => 'Næstved Boldklub', 'type' => (int) $wpdb->get_var('SELECT id FROM ' . $wpdb->prefix . "fi_organization_types ORDER BY sort_order LIMIT 1"), 'city' => 'Næstved', 'country' => 'DK', 'aliases' => ['NB']])['uid'];
+    Memberships::add('organization', ['person' => $pid('Selma Krogh'), 'group' => $nb, 'role' => 'Spiller', 'detail' => 'Anfører', 'start' => ['year' => 2012], 'end' => ['year' => 2014]]);
+
+    $n25 = Participation::registerConcert(['band' => ['uid' => $lav], 'event' => ['name' => 'Nordlys Festival 2025', 'start' => ['year' => 2025, 'month' => 7, 'day' => 4], 'location' => ['name' => 'Strandparken', 'city' => 'Næstved', 'country' => 'DK'], 'series' => ['name' => 'Nordlys Festival']],
+        'members' => [['person' => $pid('Ida Marstrand'), 'participation' => 'individuel'], ['person' => $pid('Jonas Brix'), 'participation' => 'individuel'], ['person' => $pid('Selma Krogh'), 'participation' => 'gruppe'], ['person' => $pid('Malte Riis'), 'participation' => 'relateret']],
+        'visibility' => 'offentlig'])['event'];
+    Events::update($n25, ['end' => ['year' => 2025, 'month' => 7, 'day' => 6], 'organizer' => 'Nordlys Foreningen', 'type' => Events::typeIdByName('Festival'), 'notes_internal' => 'Akkreditering via festivalens pressekontor.']);
+    $e25 = Events::idForUid($n25);
+    Participation::setPerson($e25, ['person' => $pid('Freja Holm-Lauridsen'), 'participation' => 'individuel', 'visibility' => 'offentlig']);
+    Participation::createShoot($e25, ['name' => 'Lavvande, Strandscenen', 'shoot_type' => 'koncert', 'date' => ['year' => 2025, 'month' => 7, 'day' => 4], 'visibility' => 'offentlig', 'bands' => [$lav], 'persons' => [['person' => $pid('Ida Marstrand'), 'participation' => 'individuel'], ['person' => $pid('Jonas Brix'), 'participation' => 'individuel']]]);
+    Participation::createShoot($e25, ['name' => 'FREJ, DJ-teltet', 'shoot_type' => 'koncert', 'date' => ['year' => 2025, 'month' => 7, 'day' => 4], 'visibility' => 'offentlig', 'persons' => [['person' => $pid('Freja Holm-Lauridsen'), 'participation' => 'individuel']]]);
+    Participation::registerConcert(['band' => ['uid' => $lav], 'event' => ['name' => 'Nordlys Festival 2022', 'start' => ['year' => 2022, 'month' => 7], 'location' => ['name' => 'Strandparken', 'city' => 'Næstved'], 'series' => ['name' => 'Nordlys Festival']],
+        'members' => [['person' => $pid('Ida Marstrand'), 'participation' => 'individuel'], ['person' => $pid('Anton Dahl'), 'participation' => 'gruppe']], 'visibility' => 'offentlig']);
+    Participation::registerConcert(['band' => ['uid' => $lav], 'event' => ['name' => 'Kystfestival 2024', 'start' => ['year' => 2024, 'month' => 8, 'day' => 16], 'location' => ['name' => 'Havnescenen', 'city' => 'Korsør']],
+        'members' => [['person' => $pid('Selma Krogh'), 'participation' => 'gruppe']], 'visibility' => 'godkendte']);
+    // Ikke-offentlig begivenhed: må aldrig kunne ses eller spores udefra.
+    $priv = Events::create(['name' => 'Lukket pressemøde, Rådhuset', 'type' => Events::typeIdByName('Pressekonference'), 'start' => ['year' => 2026, 'month' => 3, 'day' => 12], 'location' => ['name' => 'Rådhuset', 'city' => 'Næstved']])['uid'];
+    Participation::setPerson(Events::idForUid($priv), ['person' => $pid('Ida Marstrand'), 'participation' => 'individuel', 'visibility' => 'offentlig']);
+    Participation::setOrganization(Events::idForUid($priv), ['organization' => $nb]);
+    echo "Fiktive bands, organisationer og begivenheder oprettet\n";
+}
