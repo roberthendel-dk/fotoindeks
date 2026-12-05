@@ -15,6 +15,8 @@ use Fotoindeks\Media\Storage;
 use Fotoindeks\Access\Access;
 use Fotoindeks\Preview\PreviewRoutes;
 use Fotoindeks\Preview\Router;
+use Fotoindeks\Tools\Downloads;
+use Fotoindeks\Tools\Maintenance;
 
 /**
  * Samler pluginets hooks. Al forretningslogik ligger i Domain\*, al adgang i Security\*.
@@ -39,10 +41,14 @@ final class Plugin
         Storage::dir();
         flush_rewrite_rules();
         update_option('fotoindeks_rewrite_version', Router::RULES_VERSION, true);
+        if (!wp_next_scheduled(Maintenance::HOOK)) {
+            wp_schedule_event(time() + HOUR_IN_SECONDS, 'daily', Maintenance::HOOK);
+        }
     }
 
     public static function deactivate(): void
     {
+        Maintenance::unschedule();
         flush_rewrite_rules();
     }
 
@@ -61,6 +67,8 @@ final class Plugin
         (new ImageEndpoint())->register();
         (new Access())->register();
         (new Router())->register();
+        (new Downloads())->register();
+        (new Maintenance())->register();
         // Nye adresser (fx /fi-billede/, /person/) efter en opdatering: skyl reglerne én gang.
         if ((int) get_option('fotoindeks_rewrite_version') !== Router::RULES_VERSION) {
             add_action('init', static function (): void {

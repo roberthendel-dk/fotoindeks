@@ -82,6 +82,8 @@ final class AppShell
             'wpAdminUrl' => admin_url(),
             'systemName' => (string) Settings::get('system_name'),
             'version' => FOTOINDEKS_VERSION,
+            'downloadUrl' => esc_url_raw(\Fotoindeks\Tools\Downloads::url()),
+            'downloadNonce' => wp_create_nonce(\Fotoindeks\Tools\Downloads::ACTION),
         ];
         $asset = static fn(string $file): string => esc_url(FOTOINDEKS_URL . 'assets/admin/' . $file . '?v=' . rawurlencode(FOTOINDEKS_VERSION . '-' . (string) @filemtime(FOTOINDEKS_DIR . 'assets/admin/' . $file)));
         ?><!DOCTYPE html>

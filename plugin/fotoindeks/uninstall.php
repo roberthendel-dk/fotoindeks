@@ -34,9 +34,10 @@ foreach ($tables as $table) {
     $wpdb->query("DROP TABLE IF EXISTS `{$table}`");
 }
 $wpdb->query('SET FOREIGN_KEY_CHECKS = 1');
-foreach (['fotoindeks_db_version', 'fotoindeks_seeded', 'fotoindeks_settings', 'fotoindeks_delete_on_uninstall', 'fotoindeks_rewrite_version'] as $option) {
+foreach (['fotoindeks_db_version', 'fotoindeks_seeded', 'fotoindeks_settings', 'fotoindeks_delete_on_uninstall', 'fotoindeks_rewrite_version', 'fotoindeks_not_duplicates', 'fotoindeks_last_maintenance', 'fotoindeks_access_password_hash', 'fotoindeks_access_password_version', 'fotoindeks_access_password_changed'] as $option) {
     delete_option($option);
 }
+wp_clear_scheduled_hook('fotoindeks_daily');
 remove_role('fotoindeks_administrator');
 remove_role('fotoindeks_preview');
 foreach (['administrator'] as $role) {

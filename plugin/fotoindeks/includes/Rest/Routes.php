@@ -249,6 +249,61 @@ final class Routes
             return ArchiveLinks::get((string) $q['uid']);
         });
 
+        // ---- Oversigter og gemte visninger
+        $r('/overviews/meta', 'GET', static fn(): array => ['types' => \Fotoindeks\Domain\Overview::meta(), 'views' => \Fotoindeks\Domain\Overview::savedViews()]);
+        $r('/overviews', 'GET', static fn(WP_REST_Request $q): array => \Fotoindeks\Domain\Overview::query($q->get_query_params()));
+        $r('/overviews/values', 'GET', static fn(WP_REST_Request $q): array => \Fotoindeks\Domain\Overview::filterValues((string) $q->get_param('type'), (string) $q->get_param('dim')));
+        $r('/views', 'POST', static fn(WP_REST_Request $q): WP_REST_Response => new WP_REST_Response(\Fotoindeks\Domain\Overview::saveView(self::body($q)), 201));
+        $r("/views/{$U}", 'DELETE', static function (WP_REST_Request $q): array {
+            \Fotoindeks\Domain\Overview::deleteView((string) $q['uid']);
+            return ['deleted' => true];
+        });
+
+        // ---- Værktøjer: masseredigering, import, dubletter, statistik, papirkurv, datakvalitet, backup
+        $r('/bulk/preview', 'POST', static fn(WP_REST_Request $q): array => \Fotoindeks\Domain\Bulk::preview(self::body($q)));
+        $r('/bulk', 'POST', static fn(WP_REST_Request $q): array => \Fotoindeks\Domain\Bulk::run(self::body($q)));
+        $r('/import/meta', 'GET', static fn(): array => \Fotoindeks\Domain\Transfer::meta());
+        $r('/import/preview', 'POST', static fn(WP_REST_Request $q): array => \Fotoindeks\Domain\Transfer::preview(self::body($q)));
+        $r('/import', 'POST', static fn(WP_REST_Request $q): WP_REST_Response => new WP_REST_Response(\Fotoindeks\Domain\Transfer::start(self::body($q)), 201));
+        $r("/import/{$U}/rows", 'POST', static fn(WP_REST_Request $q): array => \Fotoindeks\Domain\Transfer::run(['import' => (string) $q['uid']] + self::body($q)));
+        $r("/import/{$U}/finish", 'POST', static fn(WP_REST_Request $q): array => \Fotoindeks\Domain\Transfer::finish((string) $q['uid'], !empty(self::body($q)['cancelled'])));
+        $r('/duplicates/(?P<type>persons|bands)', 'GET', static fn(WP_REST_Request $q): array => \Fotoindeks\Domain\Merge::scan((string) $q['type']));
+        $r('/duplicates/(?P<type>persons|bands)/ignore', 'POST', static function (WP_REST_Request $q): array {
+            $b = self::body($q);
+            \Fotoindeks\Domain\Merge::ignore((string) $q['type'], (string) ($b['a'] ?? ''), (string) ($b['b'] ?? ''));
+            return ['ignored' => true];
+        });
+        $r('/merge/(?P<type>persons|bands)/preview', 'POST', static function (WP_REST_Request $q): array {
+            $b = self::body($q);
+            return \Fotoindeks\Domain\Merge::preview((string) $q['type'], (string) ($b['target'] ?? ''), (string) ($b['source'] ?? ''));
+        });
+        $r('/merge/(?P<type>persons|bands)', 'POST', static function (WP_REST_Request $q): array {
+            $b = self::body($q);
+            return \Fotoindeks\Domain\Merge::merge((string) $q['type'], (string) ($b['target'] ?? ''), (string) ($b['source'] ?? ''));
+        });
+        $r('/stats', 'GET', static fn(WP_REST_Request $q): array => \Fotoindeks\Domain\Stats::all($q->get_query_params()));
+        $r('/quality', 'GET', static fn(): array => \Fotoindeks\Domain\Quality::report());
+        $r('/trash', 'GET', static fn(): array => \Fotoindeks\Domain\Trash::list());
+        $r('/trash/(?P<type>persons|bands|organizations|events|images)/' . $U . '/restore', 'POST', static function (WP_REST_Request $q): array {
+            \Fotoindeks\Domain\Trash::restore((string) $q['type'], (string) $q['uid']);
+            return ['restored' => true];
+        });
+        $r('/trash/(?P<type>persons|bands|organizations|events|images)/' . $U, 'DELETE', static function (WP_REST_Request $q): array {
+            \Fotoindeks\Domain\Trash::purge((string) $q['type'], (string) $q['uid']);
+            return ['deleted' => true];
+        });
+        $r('/trash/empty', 'POST', static fn(WP_REST_Request $q): array => \Fotoindeks\Domain\Trash::empty((int) (self::body($q)['days'] ?? 0)));
+        $r('/backup/inspect', 'POST', static fn(WP_REST_Request $q): array => \Fotoindeks\Domain\Backup::inspect((array) (self::body($q)['data'] ?? [])));
+        $r('/backup/restore', 'POST', static function (WP_REST_Request $q): array {
+            $b = self::body($q);
+            if (($b['confirm'] ?? '') !== 'GENDAN') {
+                throw new ValidationError('Skriv GENDAN for at bekræfte, at alle nuværende data erstattes.', ['confirm' => 'mangler']);
+            }
+            return \Fotoindeks\Domain\Backup::restore((array) ($b['data'] ?? []));
+        });
+        $r('/maintenance', 'GET', static fn(): array => ['last' => get_option('fotoindeks_last_maintenance', null), 'next' => wp_next_scheduled(\Fotoindeks\Tools\Maintenance::HOOK) ?: null]);
+        $r('/maintenance', 'POST', static fn(): array => \Fotoindeks\Tools\Maintenance::run());
+
         // ---- Indstillinger og adgang
         $r('/settings', 'PUT', static fn(WP_REST_Request $q): array => Settings::save(self::body($q)));
         $r('/access', 'GET', static fn(): array => Access::overview() + ['settings' => Settings::all()]);
