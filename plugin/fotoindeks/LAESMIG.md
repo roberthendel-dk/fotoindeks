@@ -1,13 +1,21 @@
-# Fotoindeks – plugin (version 0.6.1, fase 6)
+# Fotoindeks – plugin (version 1.0.0)
 
-Fotoindeks er et søgbart register over de personer, bands, organisationer og begivenheder, som en fotograf har fotograferet. Denne version indeholder **grundsystemet** (database, roller og adgang, personregistret, kategorier, dubletkontrol, søgning og administrationen på `/admin`) og **relationerne**: bands og medlemskaber med perioder, organisationer, begivenheder, serier, steder, fotograferinger, deltagelse, fotograferingsstatus og "Registrér koncert" – og **billeder og links**: beskyttet upload, billed-endpointet `/fi-billede/`, markeringer, billedgrænsen i lag, rækkefølge, primære billeder og arkivlinks – samt **preview** (temaet og adgang) og **værktøjerne**: oversigter med gruppering, masseredigering, import, eksport, dubletsammenlægning, statistik, papirkurv, datakvalitet og backup.
+Fotoindeks er et søgbart register over de personer, bands, organisationer og begivenheder, som en fotograf har fotograferet: *Har jeg fotograferet denne person, hvornår, og hvor finder jeg billederne?* Det består af dette WordPress-plugin (data, regler, administration på `/admin` og API'er) og temaet **Fotoindeks-tema** (preview-siderne for offentlige besøgende og godkendte brugere). Originalbillederne bliver i Jottacloud, som der linkes til; i Fotoindeks lægges kun de udvalgte billeder, der skal vises.
+
+Funktioner: personregister med aliaser, kategorier og dubletkontrol · bands, organisationer og medlemskaber med perioder · begivenheder, serier, steder og fotograferinger · fotograferingsstatus · beskyttede billeder med billedgrænse i lag · arkivlinks · preview med tre perspektiver (administrator, godkendt, offentlig), fælles adgangskode og invitationer · oversigter med gruppering, masseredigering, import, eksport, dubletsammenlægning, statistik, papirkurv, datakvalitet, backup og systemtjek.
+
+**Vejledninger:** [Deployment på Simply.com](docs/deployment-simply.md) · [Backup og gendannelse](docs/backup-og-gendannelse.md) · [Manuelle tests på serveren](docs/manuelle-tests.md)
 
 ## Installation
 
-1. Upload `fotoindeks-0.6.1.zip` under **Plugins → Tilføj nyt → Upload plugin** og aktivér.
+Den fulde vejledning til Simply.com (PHP, database, `wp-config.php`, SSL, cron og mail) står i [deployment-simply.md](docs/deployment-simply.md). Kort:
+
+1. Upload `fotoindeks-1.0.0.zip` under **Plugins → Tilføj nyt → Upload plugin** og aktivér.
 2. Gå til **Indstillinger → Permalinks**, og tryk **Gem** én gang. Det sikrer, at adresserne `/admin` og `/fi-billede/` virker. Aktiveringen og opdateringer gør det normalt selv.
    Billeder lægges i `wp-content/uploads/fotoindeks/`, som lukkes med en `.htaccess` (Apache, som Simply.com bruger). **Kør efter installation:** åbn adressen på en af filerne i mappen direkte i browseren – den skal give "Forbidden". Svarer den med billedet, er `.htaccess` ikke slået til.
 3. Åbn `https://ditdomæne.dk/admin`. Er du ikke logget ind, sendes du til WordPress-login og derefter tilbage til Fotoindeks.
+4. Installér og aktivér temaet `fotoindeks-tema-1.0.0.zip`.
+5. **Værktøjer → Systemtjek:** alle punkter skal være OK, før siden tages i brug. Tjekket kontrollerer bl.a. PHP- og MySQL-version, dansk sortering, søgeindeks, fremmednøgler, https, at billedfilerne ikke kan hentes direkte, permalinks og cron.
 
 **Krav:** WordPress 6.8+, PHP 8.2+ og MySQL 8.0+ (Simply.com opfylder dem). PHP-udvidelsen `intl` bruges til dansk sortering og fjernelse af accenter. Uden den bruges en reserve.
 
@@ -15,7 +23,7 @@ Ved aktivering oprettes:
 - 45 tabeller med præfikset `wp_fi_` (migrationerne 0001–0004),
 - en daglig oprydning (WP-Cron `fotoindeks_daily`),
 - 43 standardkategorier, 12 begivenhedstyper, 8 organisationstyper og Jottacloud som standardarkivudbyder,
-- rollerne **Fotoindeks-administrator** (fuld adgang til Fotoindeks, ikke til resten af WordPress) og **Preview** (bruges fra fase 5). Administratorer får også adgang.
+- rollerne **Fotoindeks-administrator** (fuld adgang til Fotoindeks, ikke til resten af WordPress) og **Preview** (kan se de sider og oplysninger, der er markeret *Kun godkendte*). WordPress-administratorer har også fuld adgang.
 
 ## Brug
 
@@ -40,7 +48,7 @@ Ved aktivering oprettes:
 | Markeringer og genbrug | Ét billede kan markeres med mange personer og bands uden ny upload. **Genbrug billede fra begivenheden** tilføjer profilen til et billede, der allerede er uploadet. Mærkaterne viser hver persons/bands antal ved begivenheden, fx "Jonas 5/5", og hvem der er over grænsen. **Gem billeder** gemmer alt samlet – fejler én regel, gemmes ingen af markeringerne. |
 | Rækkefølge og primært billede | Træk billederne, eller brug ← →. Profilen viser de første 5 pr. begivenhed (indstilling), resten under "Vis alle". ★ vælger det primære billede (gul ramme), som også vises i lister og profilhovedet. |
 | Arkivlinks | **Arkivlinks** i menuen, eller **+ Link** på en profil. Indsæt adressen på et Jottacloud-album, en mappe eller et galleri. Samme adresse gemmes kun én gang – findes den, genbruges linket. Ret adressen ét sted, så slår det igennem på alle profiler. Et link kan først slettes, når det ikke bruges nogen steder. Fotoindeks henter aldrig noget fra linket. |
-| Preview (temaet) | Installér og aktivér temaet **Fotoindeks-tema** (`fotoindeks-tema-0.6.1.zip`, se temaets LAESMIG). Forsiden viser arkivet som liste eller galleri; desuden bands, begivenheder, profiler, søgning, kontakt og login. Alt filtreres efter den besøgendes perspektiv. |
+| Preview (temaet) | Installér og aktivér temaet **Fotoindeks-tema** (`fotoindeks-tema-1.0.0.zip`, se temaets LAESMIG). Forsiden viser arkivet som liste eller galleri; desuden bands, begivenheder, profiler, søgning, kontakt og login. Alt filtreres efter den besøgendes perspektiv. |
 | Brugere og adgang | Menupunktet **Brugere og adgang**: offentlig del til/fra (standard fra = hele siden bag login), adgangsmåder (fælles adgangskode, invitationer, rollen Preview), loginvarighed (standard 30 dage), indeksering, kontaktoplysninger med egen synlighed og introtekst. **Skift fælles adgangskode** logger alle ud, der brugte den gamle. **Log alle ud** lukker alle preview-sessioner. |
 | Invitationer | **+ Ny invitation** med modtager, udløb og evt. maks. antal besøg. Linket vises kun én gang – kopiér det, eller send det som mail (`wp_mail`; SMTP opsættes i `wp-config.php`/hos Simply.com). **Tilbagekald** lukker linket og modtagerens session med det samme. **Forny** genåbner samme link med ny udløbsdato. |
 | Vis som preview | **Vis som offentlig/godkendt** på adgangsskærmen og **Se i preview** på profilerne åbner temaet. Administratorer ser en bjælke øverst, hvor perspektivet kan skiftes (også til en bestemt invitation), og **Vis skjulte** viser, hvad der er skjult på siden og hvorfor. |
@@ -53,14 +61,38 @@ Ved aktivering oprettes:
 | Statistik | **Værktøjer → Statistik**: registrerede personer, unikke personer ved begivenheder, faktisk fotograferede (individuelt eller i gruppe) og individuelt fotograferede; bands, begivenheder, fotograferinger, deltagelser og offentligt synlige; pr. år (begivenheder, fotograferinger, billeder, deltagelser, unikke og nye personer, bands), pr. kategori, mest fotograferede personer, bands og serier, og billeder/links. Filtrér på periode, kategori, band eller person. |
 | Papirkurv | **Værktøjer → Papirkurv** samler alt slettet (personer, bands, organisationer, begivenheder, billeder). **Gendan** eller **Slet endeligt**. Endelig sletning fjerner kun posten og dens egne koblinger – aldrig fælles begivenheder, billeder eller links. En begivenhed med billeder kan først slettes endeligt, når billederne er slettet eller flyttet. |
 | Datakvalitet | **Værktøjer → Datakvalitet**: personer uden kategori, nationalitet eller begivenheder, offentlige personer der står tomme udefra, manuel status, bands uden medlemmer, begivenheder uden år, sted, type eller deltagere, umarkerede billeder, ubrugte arkivlinks og mulige dubletter – med links til posterne. |
+| Systemtjek | **Værktøjer → Systemtjek** viser for hvert punkt *OK*, *Advarsel* eller *Fejl* med et konkret råd. Kør det efter installation, efter opdateringer og når noget opfører sig mærkeligt. |
+| Mobil | På telefonen åbner ☰ øverst menuen. Lister og profiler vises som to skærme ("‹ Til listen"). |
 | Backup | **Værktøjer → Eksport og backup → Hent backup (JSON)** (alle data med uid'er) eller **med billeder (ZIP)**. Se *Backup og gendannelse* nedenfor. |
 | Synlighed på relationer | Hver deltagelse og hvert medlemskab har sin egen synlighed, og nye er *ikke-offentlige*. Udadtil gælder den strengeste af begivenheden, relationen og profilen ("Gælder: ikke-offentlig"). **Alle relationer → Anvend** sætter samme synlighed på alle deltagelser og fotograferinger i begivenheden. |
+
+## Sådan giver du en billedredaktør adgang
+
+En billedredaktør eller assistent, der skal registrere og redigere i Fotoindeks, men ikke røre resten af WordPress:
+
+1. Gå til WordPress' kontrolpanel (`/wp-admin`) → **Brugere → Tilføj ny**.
+2. Udfyld brugernavn og mail, og vælg rollen **Fotoindeks-administrator**. Brug en stærk adgangskode (WordPress foreslår en).
+3. Send adgangen til personen. De logger ind på `https://ditdomæne.dk/admin` og ser kun Fotoindeks – ikke indlæg, plugins, temaer eller indstillinger.
+4. Alt, de gør, står i revisionsloggen (Overblik → Aktivitet).
+5. Når samarbejdet stopper: **Brugere** → vælg personen → **Slet**, og overfør eventuelt indholdet til dig selv. Registreringerne i Fotoindeks bevares.
+
+Skal en person kun **se** ikke-offentlige oplysninger markeret *Kun godkendte* (fx en redaktion, der skal finde billeder), så giv dem i stedet en **invitation** under *Brugere og adgang* (personligt link med udløb, kan tilbagekaldes) eller rollen **Preview**. De kan aldrig se det, der er *Ikke-offentligt*, og kommer ikke ind i administrationen.
+
+## Arkitektur
+
+- **Plugin** (`plugin/fotoindeks/`): PHP 8.2 med namespace `Fotoindeks\`. `Database` (migrationer, transaktioner), `Domain` (regler og forespørgsler pr. emne – personer, bands, begivenheder, deltagelse, status, billeder, grænser, oversigter, import/eksport, backup …), `Rest` (administrationens API under `fotoindeks/v1/admin`, alle med `permission_callback` og nonce), `Preview` (temaets data via whitelist-serializere, adgangsstyring og ruter), `Access` (adgangskode, invitationer, sessioner), `Media` (beskyttet lagring og `/fi-billede/`), `Security` (roller, loginbegrænsning, lukning af WordPress' egne udgange), `Tools` (downloads, oprydning, systemtjek).
+- **Data** ligger i egne tabeller med præfikset `wp_fi_` (45 tabeller, versionsnummererede migrationer 0001–0004, InnoDB, fremmednøgler). Alle poster har et stabilt `uid` (ULID). Sletning er blød (papirkurv). Tal og status pr. perspektiv (admin, godkendt, offentlig) caches på personer og bands, så en ikke-offentlig begivenhed aldrig kan skinne igennem i tal eller datoer.
+- **Billeder** er almindelige WordPress-vedhæftninger i `wp-content/uploads/fotoindeks/` (lukket med `.htaccess`, metadata fjernet) og vises kun via `/fi-billede/{uid}/{størrelse}`, der tjekker synligheden.
+- **Administrationen** er en TypeScript-app (bygget med esbuild til én JS- og én CSS-fil) i en egen side på `/admin` med streng Content Security Policy.
+- **Temaet** læser aldrig databasen selv; det får alle data fra pluginets preview-lag, som kun udleverer whitelistede felter.
 
 ## Backup og gendannelse
 
 **Hvad er med:** alle Fotoindeks-tabeller (personer, bands, organisationer, begivenheder, relationer, medlemskaber, kategorier, tags, steder, serier, billedregistreringer, arkivlinks, gemte visninger, importhistorik og revisionslog) med deres id'er og uid'er, samt indstillingerne. **Ikke med:** den fælles adgangskode, aktive sessioner, loginforsøg og invitationstokens (gamle invitationer kan ikke genaktiveres – lav nye), og søgeindekset, som bygges igen. JSON-backuppen indeholder ikke billedfilerne; ZIP-varianten har dem i mappen `billeder/` (fuld størrelse, uden EXIF/GPS, navngivet efter billedets uid).
 
 **Anbefaling:** Hent en JSON-backup jævnligt, og tag desuden Simply.com's database- og filbackup. Gem filerne et sikkert sted (de indeholder interne noter).
+
+Den fulde vejledning – også `mysqldump`, Simply.com's backup og flytning til en ny server – står i [backup-og-gendannelse.md](docs/backup-og-gendannelse.md).
 
 **Gendannelse på samme installation**
 1. **Værktøjer → Eksport og backup → Gendan fra backup**, og vælg JSON-filen (eller `backup.json` fra ZIP-filen).
@@ -81,7 +113,9 @@ tests/e2e/run.sh         Browsertest med Playwright mod en kørende installation
 tests/seed.php           Fiktive testdata.
 ```
 
-REST-API: `/wp-json/fotoindeks/v1/admin/...` kræver rettigheden `fotoindeks_admin` og WordPress' REST-nonce. Preview-API'et (fase 5) bliver et separat modul.
+REST-API: `/wp-json/fotoindeks/v1/admin/...` kræver rettigheden `fotoindeks_admin` og WordPress' REST-nonce. Preview-API'et ligger under `/wp-json/fotoindeks/v1/preview/...` og deler ingen kode med administrationens API.
+
+Testsuiten køres med en lokal WordPress og udviklingsserveren på `http://localhost:8890`: `php tests/unit/run.php`, `tests/integration/run.sh` og `tests/e2e/run.sh` (Playwright og Chrome). Testdata er fiktive (`tests/seed.php`).
 
 ## Antagelser (uklarheder, der ikke var besvaret)
 
@@ -109,13 +143,14 @@ Forslagene i `docs/fase1/01-uklarheder.md` er brugt, hvor de berører fase 2:
 - **Registrér koncert:** Trin 3 (link) og 4 (billeder) gemmes efter selve koncerten (filer kan ikke indgå i samme databasetransaktion). Billederne markeres med bandet; medlemmerne markeres bagefter.
 - **Excel i browseren uden SheetJS:** Importen læser .xlsx med en lille indbygget læser (browserens egen `DecompressionStream` + XML), og eksporten laver .xlsx på serveren med PHP's ZipArchive. SheetJS kunne ikke installeres i udviklingsmiljøet, og løsningen kræver ingen tredjepartskode. Gamle .xls-filer understøttes ikke (gem som .xlsx eller CSV).
 - **Oversigternes motor:** Filtre hentes med SQL pr. felt, mens sortering, gruppering og sidedeling sker i PHP. Det er enkelt og hurtigt nok til arkivets størrelse (målt ~60 ms på testdata); ved meget store arkiver (50.000 personer) bør det måles på Simply.com.
+- **Ingen oversættelsesfiler (`.pot`/`.po`/`.mo`):** Brugerfladen er på dansk direkte i koden. Fotoindeks er et dansk værktøj til én fotograf, og at lægge de mange hundrede tekster om til engelske kildetekster med danske oversættelser ville give en stor risiko for fejl uden gevinst for brugeren. Skal systemet på et andet sprog, er det et selvstændigt stykke arbejde.
+- **Tests:** I stedet for PHPUnit og wp-env bruges egne testkørere mod en rigtig WordPress (samme dækning, ingen ekstra afhængigheder). Kun PHP 8.3 var tilgængelig; koden bruger ingen funktioner fra efter PHP 8.2 (kontrolleret), men 8.2 og 8.4 er ikke kørt.
 - **Statistikfiltre:** Periode, kategori, band og person. Filtrering på en enkelt begivenhed giver ikke mening i statistikken – brug Oversigter (fx personer filtreret på begivenhed).
 - **Arkivlinkets begivenhed:** Feltet sættes automatisk, når linket knyttes til en begivenhed, i stedet for at vælges i formularen.
 
 ## Kendte begrænsninger
 
-- **Ikke kørt på rigtig MySQL endnu.** Udviklingsmiljøet kørte WordPress med WordPress' officielle SQLite-oversætter, fordi der ikke var en MySQL-server til rådighed. Alle 45 tabeller, migrationer, forespørgsler og tests er kørt igennem oversætteren, men MySQL-specifikke dele er **ikke afprøvet**: søgning med `FULLTEXT … WITH PARSER ngram` (koden bruger den kun på MySQL), den danske sortering `utf8mb4_da_0900_ai_ci` og fremmednøgler. Det skal testes på Simply.com eller en lokal MySQL 8, før pluginet tages i brug.
-- Oversættelsesfiler (`.pot`/`.po`) laves i fase 7. Teksterne er indtil da på dansk direkte i koden.
+- **Ikke kørt på rigtig MySQL endnu.** Udviklingsmiljøet kørte WordPress med WordPress' officielle SQLite-oversætter, fordi der ikke var en MySQL-server til rådighed. Alle 45 tabeller, migrationer, forespørgsler og tests er kørt igennem oversætteren, men MySQL-specifikke dele er **ikke afprøvet**: søgning med `FULLTEXT … WITH PARSER ngram` (koden bruger den kun på MySQL), den danske sortering `utf8mb4_da_0900_ai_ci` og fremmednøgler. Det kontrolleres på serveren med **Værktøjer → Systemtjek** og tjeklisten i `docs/manuelle-tests.md`, før pluginet tages i brug.
 - Tal pr. perspektiv (`pub_*` og `gk_*`) beregnes og opdateres nu ved hver ændring af deltagelse, synlighed, dato og papirkurv, og administrationen viser dem ("Set udefra: …"). Selve preview-visningen og dens filtrering bygges i fase 5 – indtil da vises intet udadtil.
 - **Låsning ved samtidige uploads** (`SELECT … FOR UPDATE`) bruges kun på MySQL og er derfor ikke afprøvet her. SQLite har kun én skriver ad gangen.
 - **Gendannelse af billedfiler:** JSON-backuppen gendanner alle data, men billedfilerne følger med WordPress' vedhæftninger. Flyt hele WordPress med Simply.com's backup ved en ny server; ZIP-filen er et arkiv af billederne, ikke en automatisk genindlæsning.
@@ -127,22 +162,44 @@ Forslagene i `docs/fase1/01-uklarheder.md` er brugt, hvor de berører fase 2:
 - Global søgning på tværs af typer findes i API'et (`/search`), men har endnu ingen egen skærm.
 - Personer i papirkurven slettes ikke permanent automatisk. Permanent sletning og en egentlig papirkurv-side kommer i fase 6.
 
-## Testrapport (5. december 2026, fase 6)
+## Testrapport (5. december 2026, version 1.0.0)
+
+Hver test er markeret som bestået, ikke bestået eller ikke gennemført. Intet er påstået testet, som ikke er kørt.
 
 | Suite | Resultat | Miljø |
 |---|---|---|
-| Enhedstests | **35 bestået**, 0 fejlet | PHP 8.3 |
-| Integrationstests (`tests/integration/run.sh`) | **361 bestået**, 0 fejlet (274 fra fase 2–5 + 87 nye i `tools.php`) | WordPress 7.3-alpha, PHP 8.3, SQLite-oversætter, udviklingsserver |
-| Browsertest (`tests/e2e/run.sh`) | **64 bestået**, 0 fejlet (45 fra tidligere faser + 19 nye i `tools_test.py`) | Chrome via Playwright, desktop og 390×844 |
-| Opgradering 0.5.0 → 0.6.0 | Migration 0004 kørt, alle personer, billeder og relationer uændrede (kontrolsum), daglig oprydning planlagt | ZIP-filerne |
-| `php -l` (plugin og tema) og `tsc --strict` | Ingen fejl | |
+| `php -l` på alle 80 PHP-filer (og de 69 i ZIP-filerne efter udpakning) | **0 fejl** | PHP 8.3 |
+| `tsc --strict` (admin-appen) | **0 fejl** | TypeScript 5 |
+| Enhedstests (`php tests/unit/run.php`) | **35 bestået**, 0 ikke bestået | PHP 8.3 |
+| Integrationstests (`tests/integration/run.sh`) | **393 bestået**, 0 ikke bestået | WordPress 7.3-alpha, PHP 8.3, SQLite-oversætter, udviklingsserver |
+| – heraf sikkerhed (`security.php`, nye i 1.0.0) | **32 bestået** | se nedenfor |
+| Browsertest, administration (`ui_test.py`) | **45 bestået**, 0 ikke bestået | Chrome via Playwright |
+| Browsertest, værktøjer (`tools_test.py`) | **21 bestået**, 0 ikke bestået | Chrome via Playwright |
+| Mobil- og tablettest (`mobile_test.py`, nye i 1.0.0) | **9 bestået**, 0 ikke bestået | Chrome, 390 × 844, 412 × 915 og 768 × 1024 |
+| Browsertestene samlet | Kørt 2 gange i træk på frisk database, begge bestået | |
+| Opgradering 0.6.1 → 1.0.0 | **Bestået**: data uændrede (kontrolsum), versioner opdateret | ZIP-filerne |
 
-Fase 6 dækker acceptkriterierne **21** masseredigering (forhåndsvisning ruller tilbage og ændrer intet; konsekvenser udefra; "alle filtrerede"; log), **22** Excel- og CSV-import (kolonnematch, ny/findes/dublet/fejl, ingen automatisk overskrivning, bidder á 200, historik, .xlsx med datoer i browseren), **23** eksport (Excel, CSV, JSON; filtrerede rækker; formler neutraliseres), **24** dubletsammenlægning (intet datatab, stærkeste deltagelse beholdes, kilden i papirkurven med henvisning, alias), **25** backup og gendannelse (uid'er, relationer og primære billeder identiske efter gendannelse; ingen tokens eller adgangskode; sikkerhedskopi før gendannelse; forkert format og version afvises) og **34** bevarelse af data ved deployment (opgraderingstest og gendannelse) ✔. Alle værktøjers API'er kræver administratorlogin (401 ellers), og downloads kræver nonce.
+**Sikkerhedstestene** viser bl.a.:
+- *XSS:* Navne, aliaser, professioner, tags, steder og beskrivelser med `<script>` og `onerror` escapes på alle preview-sider, i søgning og login, og i administrationen (ingen dialog eller indsat element i browseren). Preview-siderne og administrationen sender en streng Content Security Policy uden inline-scripts samt `nosniff` og `X-Frame-Options`.
+- *SQL-injektion:* 600+ ondsindede parametre (anførselstegn, `OR 1=1`, `DROP TABLE`, `SLEEP`, nulbytes, 5.000 tegn, stinavigation) til alle liste-, filter-, søge- og statistik-endpoints og preview-siderne giver hverken databasefejl eller 500, og "OR 1=1" afslører ingen skjulte personer.
+- *CSRF og adgang:* Administrationens API afviser kald uden eller med forkert nonce (intet oprettes). Downloads (backup og eksport) kræver nonce og administrator. Abonnent og preview-bruger kommer hverken ind i administrationen, API'et eller downloads. Login-siden sender aldrig videre til et andet domæne.
+- *Upload:* PHP forklædt som JPEG, GIF med PHP, SVG og falske billeder afvises. Ingen PHP-filer i billedmappen (bortset fra den tomme `index.php`), billedfiler kan ikke hentes direkte (403), og `/fi-billede/` kan ikke bruges til stinavigation.
+- *URL'er:* `javascript:`, `data:`, `vbscript:`, `ftp:` og brugernavn/kode i adressen afvises i arkivlinks og eksterne links.
+- *WordPress' egne udgange:* brugerliste, medie-API, forfattersider, feeds, kerne-sitemap og XML-RPC afslører intet.
+- *Hemmeligheder:* ingen nøgler eller tokens i repoet; ingen adgangskoder i revisionsloggen; backup uden adgangskode-hash, sessioner og loginforsøg.
+- *Systemtjek:* finder manglende https og bekræfter, at billedfilerne er lukket; kræver administrator.
 
-**Ikke testet:** rigtig MySQL 8 og Apache på Simply.com (herunder `.htaccess`, https/Secure-cookie, `SET FOREIGN_KEY_CHECKS` ved gendannelse og tidsgrænser for store importer), afsendelse af mail (kræver SMTP), Safari/Firefox og rigtige mobiltelefoner.
+**Acceptkriterier** fra kravspecifikationens afsnit 50: 1–34 er dækket af automatiske tests i udviklingsmiljøet. **33** (responsivt layout) er testet i Chrome i tre bredder; rigtige telefoner står på den manuelle tjekliste. **34** (data bevares ved deployment) er testet med opgraderinger 0.2 → … → 1.0.0 og gendannelse af backup.
+
+**Ikke gennemført (kræver webhotellet, enheder eller mail)** – se den præcise fremgangsmåde i [docs/manuelle-tests.md](docs/manuelle-tests.md):
+- MySQL 8 og Apache hos Simply.com: dansk sortering, FULLTEXT ngram, fremmednøgler, `SELECT … FOR UPDATE` ved samtidige uploads, `.htaccess`, https og Secure-cookie, tidsgrænser ved store importer. **Værktøjer → Systemtjek** kontrollerer de fleste automatisk på serveren.
+- PHP 8.2 og 8.4 (koden bruger ingen funktioner fra efter 8.2; kontrolleret ved gennemsyn).
+- Safari, Firefox, rigtige iPhones, Android-telefoner og iPads.
+- Afsendelse af invitationer med mail.
 
 ## Changelog
 
+- **1.0.0** (fase 7): Systemtjek under Værktøjer (PHP, MySQL, dansk sortering, søgeindeks, fremmednøgler, https, lukket billedmappe, billedbehandling, grænser, permalinks, cron, backup og mail – med råd ved hver fejl). XML-RPC slået fra. Større tryk-flader i temaets menu og A–Å på mobil. Skjult skærmlæsertekst kunne gøre siden bredere end skærmen på mobil – rettet. Sikkerhedstests (XSS, SQL-injektion, CSRF, adgang, upload, URL'er, WordPress' egne udgange, hemmeligheder) og mobil- og tablettest af alle skærme. Vejledninger: deployment på Simply.com, backup og gendannelse, manuelle tests på serveren. Afsnittene "Sådan giver du en billedredaktør adgang" og "Arkitektur".
 - **0.6.1**: Administrationen på mobil: indholdet fylder hele bredden (før blev det klemt ind i en smal kolonne), ny topbjælke med menuknap, der åbner sidemenuen, og rettelser af brede elementer (tal på begivenheder, kategorier, statistik). Testet i 390 px bredde på alle skærme.
 - **0.6.0** (fase 6): Oversigter med gruppering, felter med flere værdier, to sorteringsniveauer, filtre, gemte visninger og URL-tilstand; masseredigering med konsekvensvisning; import af CSV/Excel med gennemsyn; eksport til Excel, CSV og JSON; dubletter og sammenlægning af personer og bands; statistik; samlet papirkurv med endelig sletning; datakvalitet; fuld backup (JSON og ZIP med billeder) og gendannelse; daglig oprydning (revisionslog efter 24 måneder, udløbne sessioner). Migration 0004 (gemte visninger, `merged_into`). Rettelse: tosøjlede administrationsskærme fylder nu hele bredden på mobil.
 - **0.5.0** (fase 5): preview-API med whitelist-serializere (fotoindeks/v1/preview), preview-sider og adgangskontrol, fælles adgangskode, invitationer og sessioner, "Vis som preview" med skjulte poster og årsag, sitemap og robots.txt, skærmen Brugere og adgang, og temaet fotoindeks-tema. Billeder tæller udadtil kun, når også deltagelsen er synlig.
