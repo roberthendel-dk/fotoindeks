@@ -1,4 +1,4 @@
--- Fotoindeks – databaseskema til WordPress-pluginet (fase 1, til godkendelse)
+-- Fotoindeks – databaseskema til WordPress-pluginet (fase 1). Kørselsklar version: plugin/fotoindeks/migrations/0001_init.sql
 -- Mål: MySQL 8.0/8.4 (Simply.com), InnoDB, utf8mb4.
 -- {p} erstattes af $wpdb->prefix . 'fi_'  (fx wp_fi_). Pluginet opretter tabellerne via dbDelta og
 -- versionsnummererede migrationer. Ikke kørt mod MySQL endnu – det sker i fase 2 på en lokal WordPress.
@@ -228,7 +228,16 @@ CREATE TABLE {p}person_tags (
   CONSTRAINT fk_pt_person FOREIGN KEY (person_id) REFERENCES {p}persons(id) ON DELETE CASCADE,
   CONSTRAINT fk_pt_tag FOREIGN KEY (tag_id) REFERENCES {p}tags(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
--- {p}band_tags, {p}organization_tags, {p}event_tags: samme mønster som person_tags. {p}image_tags er defineret under billeder.
+CREATE TABLE {p}band_tags (
+  band_id BIGINT UNSIGNED NOT NULL, tag_id BIGINT UNSIGNED NOT NULL, PRIMARY KEY (band_id, tag_id), KEY k_tag (tag_id),
+  CONSTRAINT fk_bant_ban FOREIGN KEY (band_id) REFERENCES {p}bands(id) ON DELETE CASCADE,
+  CONSTRAINT fk_bant_tag FOREIGN KEY (tag_id) REFERENCES {p}tags(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE {p}organization_tags (
+  organization_id BIGINT UNSIGNED NOT NULL, tag_id BIGINT UNSIGNED NOT NULL, PRIMARY KEY (organization_id, tag_id), KEY k_tag (tag_id),
+  CONSTRAINT fk_orgt_org FOREIGN KEY (organization_id) REFERENCES {p}organizations(id) ON DELETE CASCADE,
+  CONSTRAINT fk_orgt_tag FOREIGN KEY (tag_id) REFERENCES {p}tags(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ============================================================
 -- Begivenheder, serier, fotograferinger
@@ -312,8 +321,30 @@ CREATE TABLE {p}photoshoots (
   PRIMARY KEY (id), UNIQUE KEY uq_uid (uid), KEY k_event (event_id),
   CONSTRAINT fk_ps_event FOREIGN KEY (event_id) REFERENCES {p}events(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
--- {p}photoshoot_persons (photoshoot_id, person_id, participation), {p}photoshoot_bands, {p}photoshoot_organizations:
--- samme mønster som event_persons/-bands/-organizations, uden grænsefelter.
+CREATE TABLE {p}event_tags (
+  event_id BIGINT UNSIGNED NOT NULL, tag_id BIGINT UNSIGNED NOT NULL, PRIMARY KEY (event_id, tag_id), KEY k_tag (tag_id),
+  CONSTRAINT fk_evet_eve FOREIGN KEY (event_id) REFERENCES {p}events(id) ON DELETE CASCADE,
+  CONSTRAINT fk_evet_tag FOREIGN KEY (tag_id) REFERENCES {p}tags(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE {p}photoshoot_persons (
+  photoshoot_id BIGINT UNSIGNED NOT NULL, person_id BIGINT UNSIGNED NOT NULL,
+  participation ENUM('individuel','gruppe','relateret') NOT NULL DEFAULT 'individuel',
+  PRIMARY KEY (photoshoot_id, person_id), KEY k_person (person_id),
+  CONSTRAINT fk_pp_shoot FOREIGN KEY (photoshoot_id) REFERENCES {p}photoshoots(id) ON DELETE CASCADE,
+  CONSTRAINT fk_pp_person FOREIGN KEY (person_id) REFERENCES {p}persons(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE {p}photoshoot_bands (
+  photoshoot_id BIGINT UNSIGNED NOT NULL, band_id BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (photoshoot_id, band_id), KEY k_band (band_id),
+  CONSTRAINT fk_pb_shoot FOREIGN KEY (photoshoot_id) REFERENCES {p}photoshoots(id) ON DELETE CASCADE,
+  CONSTRAINT fk_pb_band FOREIGN KEY (band_id) REFERENCES {p}bands(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE {p}photoshoot_organizations (
+  photoshoot_id BIGINT UNSIGNED NOT NULL, organization_id BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (photoshoot_id, organization_id), KEY k_org (organization_id),
+  CONSTRAINT fk_po_shoot FOREIGN KEY (photoshoot_id) REFERENCES {p}photoshoots(id) ON DELETE CASCADE,
+  CONSTRAINT fk_po_org FOREIGN KEY (organization_id) REFERENCES {p}organizations(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ============================================================
 -- Arkivlinks (manuelle Jottacloud-links m.m.) – lagres én gang, genbruges
