@@ -231,6 +231,9 @@ require __DIR__ . '/preview.php';
 wp_set_current_user($fiadmin);
 require __DIR__ . '/tools.php';
 
+// ------------------------------------------------------------ Fase 7: sikkerhed
+require __DIR__ . '/security.php';
+
 wp_set_current_user(0);
 for ($i = 0; $i < 5; $i++) {
     wp_authenticate('fotograf', 'forkert-kode');

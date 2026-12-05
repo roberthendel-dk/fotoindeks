@@ -318,6 +318,33 @@ with sync_playwright() as p:
 
     step("mobil: fuld bredde, menuknap og navigation", mobile)
 
+    def system_check():
+        page.goto(BASE + "/admin/vaerktoejer/system")
+        expect(page.locator(".sys-t").first).to_be_visible()
+        expect(page.locator(".sys-t tr", has_text="Billedfiler kan ikke hentes direkte")).to_contain_text("OK")
+        page.screenshot(path=f"{OUT}/f7-systemtjek.png", full_page=True)
+
+    step("systemtjek vises med status pr. punkt", system_check)
+
+    def admin_xss():
+        dialogs = []
+        page.on("dialog", lambda d: (dialogs.append(d.message), d.dismiss()))
+        nonce = page.evaluate("JSON.parse(document.getElementById('fi-config').textContent).nonce")
+        payload = '<img src=x onerror=alert(7)><script>alert(8)</script>'
+        r = page.request.post(BASE + "/wp-json/fotoindeks/v1/admin/persons", headers={"X-WP-Nonce": nonce, "Content-Type": "application/json"},
+                              data=json.dumps({"display_name": "Xssadmin " + payload, "profession": payload, "tags": [payload]}))
+        assert r.status == 201, r.status
+        uid = r.json()["uid"]
+        for path in ["/admin/personer", "/admin/personer/" + uid, "/admin/oversigter?type=persons&q=Xssadmin", "/admin/vaerktoejer/kvalitet", "/admin/"]:
+            page.goto(BASE + path)
+            page.wait_for_timeout(700)
+        page.goto(BASE + "/admin/personer?q=Xssadmin")
+        page.wait_for_timeout(700)
+        assert dialogs == [], dialogs
+        assert page.locator("img[src=x]").count() == 0
+
+    step("administrationen escaper indhold (ingen XSS)", admin_xss)
+
     def no_console_errors():
         bad = [c for c in console if "favicon" not in c and "status of 409" not in c and "status of 400" not in c]
         assert bad == [], bad

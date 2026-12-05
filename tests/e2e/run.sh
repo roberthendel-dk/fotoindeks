@@ -10,3 +10,4 @@ php /home/claude/wpdev/install.php >/dev/null
 WP_LOAD="$WP_DIR/wp-load.php" php "$DIR/../seed.php"
 python3 -I "$DIR/ui_test.py"
 python3 -I "$DIR/tools_test.py"
+python3 -I "$DIR/mobile_test.py"
