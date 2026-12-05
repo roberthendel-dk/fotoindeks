@@ -13,6 +13,15 @@ PASS = os.environ.get("WP_PASS", "udvikling-admin-123")
 OUT = "/tmp/ui"
 os.makedirs(OUT, exist_ok=True)
 
+# Fiktive testbilleder (ensfarvede flader) til upload.
+from PIL import Image as _Img  # noqa: E402
+
+FILES = []
+for _i, _c in enumerate([(200, 90, 60), (60, 120, 200), (90, 160, 90), (180, 160, 60)]):
+    _path = f"/tmp/fi-e2e-{_i}.jpg"
+    _Img.new("RGB", (1200, 800), _c).save(_path, "JPEG", quality=80)
+    FILES.append(_path)
+
 ok = 0
 errors = []
 
@@ -308,12 +317,17 @@ with sync_playwright() as p:
         page.click("#cc-add-member")
         page.fill("dialog [name='m_name']", "Vera Mose")
         page.fill("dialog [name='m_role']", "Violin")
+        page.fill("dialog [name='cc_url']", "https://www.jottacloud.com/s/eksempel-mosefestival")
+        page.fill("dialog [name='cc_ltitle']", "Mosefestival 2019 – udvalgte")
+        page.set_input_files("#cc-files", FILES[3])
         page.screenshot(path=f"{OUT}/13-registrer-koncert.png")
         page.click("dialog button[type=submit]")
         expect(page.locator(".toast")).to_contain_text("Koncerten er registreret")
         expect(page.locator("#begivenheder-detail h1")).to_have_text("Mosefestival 2019")
         expect(page.locator(".part-table")).to_contain_text("Lyset Over Mosen")
         expect(page.locator(".part-table")).to_contain_text("Vera Mose")
+        expect(page.locator("#sec-links")).to_contain_text("Mosefestival 2019 – udvalgte")
+        expect(page.locator("#ev-images .gitem")).to_have_count(1)
 
     step("Registrér koncert: eksisterende band, ny begivenhed og nyt medlem", concert)
 
@@ -327,6 +341,157 @@ with sync_playwright() as p:
         expect(page.locator("#p-list li.row").first).to_contain_text("Tidligere tilknyttet Næstved Boldklub")
 
     step("organisation med tidligere tilknytning; søgning finder personen via den tidligere klub", organizations)
+
+    # ---------------------------------------------------------------- Fase 4: billeder og links
+    def person_images():
+        page.goto(BASE + "/admin/personer?q=marstrand")
+        page.locator("#p-list li.row").first.click()
+        sec = page.locator("#sec-images")
+        expect(sec).to_contain_text("Nordlys Festival 2025")
+        expect(sec.locator(".sthumb.primary")).to_have_count(1)
+        expect(page.locator(".detail-head .av.photo img")).to_have_count(1)
+        link = page.locator("#sec-links a[target=_blank]").first
+        expect(link).to_have_attribute("rel", "noopener noreferrer")
+        expect(page.locator("#sec-links")).to_contain_text("Nordlys 2025 – alle udvalgte")
+        # Billedet fra den ikke-offentlige begivenhed er der for administratoren, men markeret.
+        expect(sec).to_contain_text("Lukket pressemøde")
+        page.screenshot(path=f"{OUT}/14-person-billeder.png", full_page=True)
+
+    step("personprofil: billeder pr. begivenhed, primært billede og arkivlinks", person_images)
+
+    def image_manager_upload_limit():
+        group = page.locator("#sec-images .igroup", has_text="Nordlys Festival 2025")
+        group.locator("[data-manage]").click()
+        d = page.locator("dialog.fi-dialog")
+        expect(d.locator("#im-count")).to_contain_text("4 / 5")
+        page.set_input_files("#im-files", FILES[0])
+        expect(d.locator("#im-count")).to_contain_text("5 / 5")
+        page.set_input_files("#im-files", FILES[1])
+        expect(d.locator(".itile.failed")).to_contain_text("har nået grænsen")
+        page.screenshot(path=f"{OUT}/15-billedhaandtering.png")
+
+    step("billedhåndtering: upload og afvisning af sjette billede", image_manager_upload_limit)
+
+    def image_manager_save():
+        d = page.locator("dialog.fi-dialog")
+        tiles = d.locator("#im-grid .itile")
+        first = tiles.nth(0).get_attribute("data-uid")
+        last = tiles.nth(4).get_attribute("data-uid")
+        tiles.nth(4).locator("[data-move='-1']").click()
+        tiles.nth(3).locator("[data-move='-1']").click()
+        tiles.nth(2).locator("[data-move='-1']").click()
+        tiles.nth(1).locator("[data-move='-1']").click()
+        expect(d.locator("#im-grid .itile").first).to_have_attribute("data-uid", last)
+        d.locator(f"#im-grid .itile[data-uid='{first}'] [data-primary]").click()
+        d.locator("button[type=submit]").click()
+        expect(page.locator(".toast")).to_contain_text("Billederne er gemt")
+        strip = page.locator("#sec-images .igroup", has_text="Nordlys Festival 2025").locator(".sthumb")
+        expect(strip.first).to_have_attribute("data-img", last)
+        expect(page.locator(f"#sec-images .sthumb.primary[data-img='{first}']")).to_have_count(1)
+
+    step("billedhåndtering: rækkefølge og primært billede gemmes", image_manager_save)
+
+    def image_manager_reuse_over_limit():
+        page.locator("#sec-images .igroup", has_text="Nordlys Festival 2025").locator("[data-manage]").click()
+        d = page.locator("dialog.fi-dialog")
+        d.locator("#im-reuse-sum").click()
+        d.locator("#im-reuse [data-reuse]").first.click()
+        expect(d.locator("#im-count")).to_contain_text("over grænsen")
+        d.locator("button[type=submit]").click()
+        expect(d.locator(".inline-msg")).to_contain_text("har nået grænsen")
+        d.locator("[data-a='no']").click()
+        expect(page.locator("#sec-images .igroup", has_text="Nordlys Festival 2025")).to_contain_text("5 / 5")
+
+    step("samlet gem afvises, når en genbrug ville overskride grænsen", image_manager_reuse_over_limit)
+
+    def edit_single_image():
+        page.locator("#sec-images .sthumb").first.click()
+        d = page.locator("dialog.fi-dialog")
+        d.locator("[name='caption']").fill("Ida Marstrand, Strandscenen")
+        d.locator("button[type=submit]").click()
+        expect(page.locator(".toast")).to_be_visible()
+        page.locator("#sec-images .sthumb").first.click()
+        expect(page.locator("dialog.fi-dialog [name='caption']")).to_have_value("Ida Marstrand, Strandscenen")
+        page.locator("dialog.fi-dialog [data-a='no']").click()
+
+    step("redigér et enkelt billede (billedtekst)", edit_single_image)
+
+    def event_gallery():
+        page.goto(BASE + "/admin/begivenheder?q=nordlys%202025")
+        page.locator("#begivenheder-list li.row").first.click()
+        expect(page.locator("#ev-images .gitem")).to_have_count(10)
+        expect(page.locator("#sec-links")).to_contain_text("Nordlys 2025 – alle udvalgte")
+        row = page.locator(".part-table tr[data-kind='person']", has_text="Ida Marstrand")
+        expect(row.locator("[data-row='images']")).to_contain_text("5 / 5")
+        page.screenshot(path=f"{OUT}/16-begivenhed-billeder.png", full_page=True)
+
+    step("begivenhed: galleri, arkivlink og billedtal pr. deltager", event_gallery)
+
+    def event_upload():
+        page.click("[data-act='upload']")
+        d = page.locator("dialog.fi-dialog")
+        d.locator("label.check", has_text="Freja Holm-Lauridsen").locator("input").check()
+        page.set_input_files("#eu-files", [FILES[2]])
+        d.locator("button[type=submit]").click()
+        expect(page.locator(".toast")).to_contain_text("1 billede uploadet")
+        expect(page.locator("#ev-images .gitem")).to_have_count(11)
+
+    step("upload til begivenheden med markering af en deltager", event_upload)
+
+    def archive_links():
+        page.click("nav.nav a:has-text('Arkivlinks')")
+        expect(page.locator("#arkivlinks-list li.row")).to_have_count(4)
+        page.locator("#arkivlinks-list li.row", has_text="Nordlys 2025 – alle udvalgte").click()
+        det = page.locator("#arkivlinks-detail")
+        expect(det.locator("#al-targets tbody tr")).to_have_count(4)
+        det.locator("#al-targets tr", has_text="Jonas Brix").locator("[data-detach]").click()
+        expect(page.locator(".toast")).to_contain_text("linket findes stadig")
+        expect(det.locator("#al-targets tbody tr")).to_have_count(3)
+        det.locator("[data-act='delete']").click()
+        expect(page.locator(".toast")).to_contain_text("bruges stadig")
+        page.screenshot(path=f"{OUT}/17-arkivlink.png", full_page=True)
+
+    step("arkivlink: bruges på flere profiler; fjern fra én; kan ikke slettes i brug", archive_links)
+
+    def archive_link_delete_unused():
+        page.locator("#arkivlinks-list li.row", has_text="Portfolio: Musik").click()
+        page.locator("#arkivlinks-detail [data-act='delete']").click()
+        page.locator("dialog [data-a='yes']").click()
+        expect(page.locator(".toast")).to_contain_text("slettet")
+        expect(page.locator("#arkivlinks-list li.row")).to_have_count(3)
+
+    step("ubrugt arkivlink kan slettes", archive_link_delete_unused)
+
+    def archive_link_duplicate():
+        page.click("#arkivlinks-new")
+        page.fill("#arkivlinks-qf [name='url']", "https://www.jottacloud.com/s/eksempel-ida-portraet/")
+        page.fill("#arkivlinks-qf [name='name']", "x")
+        expect(page.locator("#arkivlinks-dup")).to_contain_text("Ida Marstrand – albumportræt")
+        page.click("#arkivlinks-qcancel")
+
+    step("samme adresse genkendes som eksisterende link", archive_link_duplicate)
+
+    def profile_add_link():
+        page.goto(BASE + "/admin/bands?q=lavvande")
+        page.locator("#bands-list li.row").first.click()
+        page.click("[data-links='add']")
+        page.fill("dialog [name='url']", "https://www.jottacloud.com/s/eksempel-lavvande-backstage")
+        page.fill("dialog [name='title']", "Lavvande backstage")
+        page.locator("dialog button[type=submit]").click()
+        expect(page.locator("#sec-links")).to_contain_text("Lavvande backstage")
+
+    step("tilføj nyt arkivlink fra en bandprofil", profile_add_link)
+
+    def image_endpoint_protected():
+        anon = browser.new_context()
+        uid = page.evaluate("""async () => { const r = await fetch(document.querySelector('#fi-config') ? JSON.parse(document.querySelector('#fi-config').textContent).restRoot + '/images?per_page=200' : '', {headers: {'X-WP-Nonce': JSON.parse(document.querySelector('#fi-config').textContent).nonce}}); const j = await r.json(); return j.items.find(i => i.event && i.event.name.startsWith('Lukket')).uid; }""")
+        r1 = anon.request.get(BASE + f"/fi-billede/{uid}/lille")
+        r2 = page.request.get(BASE + f"/fi-billede/{uid}/lille")
+        anon.close()
+        assert r1.status == 404, f"anonym fik {r1.status}"
+        assert r2.status == 200 and "private" in r2.headers.get("cache-control", ""), f"admin fik {r2.status}"
+
+    step("billede fra ikke-offentlig begivenhed: 404 for anonyme, privat for administrator", image_endpoint_protected)
 
     def mobile():
         m = ctx.new_page()

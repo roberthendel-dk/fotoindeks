@@ -115,3 +115,66 @@ if ((int) $wpdb->get_var('SELECT COUNT(*) FROM ' . $wpdb->prefix . 'fi_bands') =
     Participation::setOrganization(Events::idForUid($priv), ['organization' => $nb]);
     echo "Fiktive bands, organisationer og begivenheder oprettet\n";
 }
+
+// ------------------------------------------------------------ Fase 4: billeder og arkivlinks (genererede, fiktive "scenebilleder")
+use Fotoindeks\Domain\ArchiveLinks;
+use Fotoindeks\Domain\Images;
+
+if ((int) $wpdb->get_var('SELECT COUNT(*) FROM ' . $wpdb->prefix . 'fi_images') === 0) {
+    $pid = static fn(string $name): string => (string) $wpdb->get_var($wpdb->prepare('SELECT uid FROM ' . $wpdb->prefix . 'fi_persons WHERE display_name = %s', $name));
+    $bid = static fn(string $name): string => (string) $wpdb->get_var($wpdb->prepare('SELECT uid FROM ' . $wpdb->prefix . 'fi_bands WHERE name = %s', $name));
+    $eid = static fn(string $name): string => (string) $wpdb->get_var($wpdb->prepare('SELECT uid FROM ' . $wpdb->prefix . 'fi_events WHERE name = %s', $name));
+    $scene = static function (int $seed): string {
+        mt_srand($seed);
+        $w = 1600; $h = 1067;
+        $im = imagecreatetruecolor($w, $h);
+        $a = [mt_rand(10, 60), mt_rand(10, 50), mt_rand(30, 90)];
+        $b = [mt_rand(120, 230), mt_rand(60, 160), mt_rand(40, 140)];
+        for ($y = 0; $y < $h; $y += 4) {
+            $t = $y / $h;
+            $c = imagecolorallocate($im, (int) ($a[0] + ($b[0] - $a[0]) * $t), (int) ($a[1] + ($b[1] - $a[1]) * $t), (int) ($a[2] + ($b[2] - $a[2]) * $t));
+            imagefilledrectangle($im, 0, $y, $w, $y + 4, $c);
+        }
+        imagealphablending($im, true);
+        for ($i = 0; $i < 5; $i++) {
+            $c = imagecolorallocatealpha($im, mt_rand(200, 255), mt_rand(170, 240), mt_rand(80, 200), 95);
+            imagefilledellipse($im, mt_rand(0, $w), mt_rand(0, (int) ($h * .5)), mt_rand(300, 700), mt_rand(300, 700), $c);
+        }
+        $sil = imagecolorallocate($im, 12, 12, 16);
+        for ($i = 0; $i < mt_rand(1, 4); $i++) {
+            $x = mt_rand(200, $w - 200);
+            imagefilledellipse($im, $x, 640, 110, 130, $sil);
+            imagefilledrectangle($im, $x - 90, 700, $x + 90, $h, $sil);
+        }
+        $path = sys_get_temp_dir() . '/fi-seed-' . $seed . '.jpg';
+        imagejpeg($im, $path, 82);
+        imagedestroy($im);
+        return $path;
+    };
+    $n25 = $eid('Nordlys Festival 2025');
+    $lav = $bid('Lavvande');
+    $ida = $pid('Ida Marstrand');
+    $jonas = $pid('Jonas Brix');
+    $freja = $pid('Freja Holm-Lauridsen');
+    $shoot = (string) $wpdb->get_var($wpdb->prepare('SELECT uid FROM ' . $wpdb->prefix . 'fi_photoshoots WHERE name = %s', 'Lavvande, Strandscenen'));
+    $made = [];
+    $plan = [
+        [['bands' => [$lav]], 1], [['bands' => [$lav], 'persons' => [$ida, $jonas]], 2], [['bands' => [$lav]], 3],
+        [['persons' => [$ida]], 4], [['persons' => [$ida]], 5], [['persons' => [$ida], 'caption' => 'Ida Marstrand under ekstranummeret'], 6],
+        [['persons' => [$jonas]], 7], [['persons' => [$freja]], 8], [['persons' => [$freja]], 9],
+    ];
+    foreach ($plan as [$d, $seed]) {
+        $made[] = Images::create($scene($seed), 'scene.jpg', $d + ['photoshoot' => $seed <= 6 ? $shoot : null, 'event' => $n25, 'visibility' => 'offentlig'])['uid'];
+    }
+    Images::setPrimary('person', $ida, $made[5]);
+    Images::setPrimary('band', $lav, $made[0]);
+    $n22 = $eid('Nordlys Festival 2022');
+    Images::create($scene(10), 'scene.jpg', ['event' => $n22, 'bands' => [$lav], 'persons' => [$ida], 'visibility' => 'offentlig']);
+    // Ikke-offentlig begivenhed: billedet må aldrig kunne ses udefra.
+    Images::create($scene(11), 'scene.jpg', ['event' => $eid('Lukket pressemøde, Rådhuset'), 'persons' => [$ida], 'visibility' => 'offentlig']);
+    ArchiveLinks::create(['url' => 'https://www.jottacloud.com/s/eksempel-nordlys-2025', 'title' => 'Nordlys 2025 – alle udvalgte', 'link_type' => 'album', 'date' => ['year' => 2025, 'month' => 7], 'visibility' => 'godkendte',
+        'targets' => [['type' => 'event', 'uid' => $n25], ['type' => 'band', 'uid' => $lav], ['type' => 'person', 'uid' => $ida], ['type' => 'person', 'uid' => $jonas]]]);
+    ArchiveLinks::create(['url' => 'https://www.jottacloud.com/s/eksempel-ida-portraet', 'title' => 'Ida Marstrand – albumportræt', 'link_type' => 'mappe', 'date' => ['year' => 2024], 'targets' => [['type' => 'person', 'uid' => $ida]]]);
+    ArchiveLinks::create(['url' => 'https://fotograf-eksempel.dk/musik', 'title' => 'Portfolio: Musik', 'link_type' => 'galleri', 'visibility' => 'offentlig']);
+    echo "Fiktive billeder og arkivlinks oprettet\n";
+}

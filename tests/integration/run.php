@@ -11,6 +11,10 @@ $_SERVER['REQUEST_URI'] = '/';
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
 require getenv('WP_LOAD') ?: '/home/claude/wpdev/wordpress/wp-load.php';
 require_once ABSPATH . 'wp-admin/includes/plugin.php';
+set_exception_handler(static function (\Throwable $e): void {
+    fwrite(STDOUT, "FEJL  uventet undtagelse: " . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine() . "\n");
+    exit(1);
+});
 
 use Fotoindeks\Database\Migrator;
 use Fotoindeks\Security\LoginLimiter;
@@ -216,6 +220,9 @@ check('audit-log registrerer handlinger', count($ov['activity']) > 0 && (int) $w
 
 // ------------------------------------------------------------ Fase 3: relationer
 require __DIR__ . '/relations.php';
+
+// ------------------------------------------------------------ Fase 4: billeder og links
+require __DIR__ . '/images.php';
 
 wp_set_current_user(0);
 for ($i = 0; $i < 5; $i++) {
