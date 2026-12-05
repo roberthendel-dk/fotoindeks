@@ -61,6 +61,11 @@ final class Status
         $v2 = self::visSql($perspective, 'ev.visibility', 's.visibility', 'x.visibility');
         $v3 = self::visSql($perspective, 'i.visibility');
         $v3e = self::visSql($perspective, 'ev.visibility');
+        // Udadtil tæller et billede fra en begivenhed kun, hvis også deltagelsen i begivenheden er synlig –
+        // ellers kunne antallet afsløre en skjult deltagelse.
+        if ($perspective !== 'admin') {
+            $v3e .= ' AND EXISTS (SELECT 1 FROM ' . $rel . " r WHERE r.event_id = i.event_id AND r.{$col} = x.{$col} AND " . self::visSql($perspective, 'r.visibility') . ')';
+        }
         $sql = "SELECT ev.id AS e, ev.sort_date AS d, {$part} AS p FROM {$rel} x JOIN {$ev} ev ON ev.id = x.event_id AND ev.deleted_at IS NULL WHERE x.{$col} = %d AND {$v1}
           UNION ALL
           SELECT ev.id AS e, ev.sort_date AS d, {$part} AS p FROM {$ps} x JOIN {$s} s ON s.id = x.photoshoot_id AND s.deleted_at IS NULL JOIN {$ev} ev ON ev.id = s.event_id AND ev.deleted_at IS NULL WHERE x.{$psCol} = %d AND {$v2}

@@ -1,0 +1,724 @@
+<?php
+declare(strict_types=1);
+
+namespace Fotoindeks\Preview;
+
+use Fotoindeks\Database\Db;
+use Fotoindeks\Domain\Events;
+use Fotoindeks\Domain\Participation;
+use Fotoindeks\Domain\SearchIndex;
+use Fotoindeks\Media\ImageEndpoint;
+use Fotoindeks\Support\Perspective;
+use Fotoindeks\Support\Settings;
+use Fotoindeks\Support\Text;
+
+/**
+ * Preview-data til temaet og preview-API'et – den ENESTE vej, temaet får data ad.
+ *
+ * Regler:
+ *  - Alt filtreres efter perspektivet (pub = offentlig besøgende, gk = godkendt bruger). Andet giver intet.
+ *  - En post vises kun, hvis dens effektive synlighed (den mest begrænsende af posten og det, den forbinder) er tilladt.
+ *  - Serializerne bygger hvert svar felt for felt (whitelist). Databaserækker sendes aldrig videre.
+ *  - Interne noter, uid'er, ikke-offentlige relationer, private links og tomme billedpladser kommer aldrig med.
+ *  - Tal, datoer og status kommer fra de cachede kolonner pr. perspektiv (pub_* / gk_*).
+ *  - "Vis kun basisoplysninger" giver kun navn, kategori, profession og land.
+ *  - Mærkaten "Kun godkendte" (gk_only) sættes på det, en godkendt bruger ser, men som ikke er offentligt.
+ */
+final class Preview
+{
+    /** De felter, et svar må indeholde (bruges også af kontrakttestene). */
+    public const ALLOWED_KEYS = [
+        'type', 'slug', 'url', 'name', 'aka', 'profession', 'categories', 'country', 'status', 'status_label', 'events', 'images',
+        'first_year', 'last_year', 'latest', 'image', 'gk_only', 'basic', 'description', 'bands', 'organizations', 'period', 'current',
+        'role', 'items', 'total', 'page', 'pages', 'year', 'date', 'location', 'with', 'more', 'links', 'title', 'link_type', 'w', 'h',
+        'alt', 'src', 'large', 'genre', 'founded', 'dissolved', 'members', 'former', 'event_type', 'series', 'organizer', 'persons',
+        'participation', 'others', 'years', 'letters', 'perspective', 'contact', 'email', 'phone', 'web', 'intro', 'counts', 'individual',
+        'results', 'query', 'categories_all', 'groups', 'host', 'list', 'person', 'band', 'event', 'photo_years', 'id_hint',
+    ];
+
+    private const STATUS_LABEL = [
+        'individuel' => 'Fotograferet', 'gruppe' => 'Fotograferet i gruppe', 'relateret' => 'Ikke bekræftet fotograferet', 'ukendt_begivenhed' => 'Fotograferet',
+    ];
+
+    // ------------------------------------------------------------------ Hjælpere
+
+    private static function ok(string $p): bool
+    {
+        return in_array($p, ['pub', 'gk', 'admin'], true);
+    }
+
+    /** "IN ('godkendte','offentlig')" for perspektivet. */
+    private static function in(string $p): string
+    {
+        $vals = Perspective::visible($p);
+        return $vals === [] ? "('__ingen__')" : "('" . implode("','", array_map('esc_sql', $vals)) . "')";
+    }
+
+    private static function pre(string $p): string
+    {
+        return $p === 'pub' ? 'pub_' : ($p === 'gk' ? 'gk_' : '');
+    }
+
+    private static function gkOnly(string $p, ?string ...$vis): bool
+    {
+        return $p === 'gk' && Participation::effective(...$vis) === 'godkendte';
+    }
+
+    private static function year(?string $sortDate): ?int
+    {
+        return $sortDate !== null && $sortDate !== '' && !str_starts_with($sortDate, '0000') ? (int) substr($sortDate, 0, 4) : null;
+    }
+
+    public static function url(string $kind, string $slug): string
+    {
+        return home_url('/' . $kind . '/' . rawurlencode($slug) . '/');
+    }
+
+    /** Et billede i whitelistet form. */
+    private static function img(string $uid, int $attId, string $alt): array
+    {
+        $meta = wp_get_attachment_metadata($attId) ?: [];
+        return [
+            'src' => wp_make_link_relative(ImageEndpoint::url($uid, 'mellem')),
+            'large' => wp_make_link_relative(ImageEndpoint::url($uid, 'stor')),
+            'w' => (int) ($meta['width'] ?? 0), 'h' => (int) ($meta['height'] ?? 0),
+            'alt' => $alt,
+        ];
+    }
+
+    /** SQL-betingelse for et synligt billede (billede, fotografering og begivenhed) – alias i, s, e. */
+    private static function imageVisibleSql(string $p): string
+    {
+        $in = self::in($p);
+        return "i.deleted_at IS NULL AND i.visibility IN {$in}
+            AND (i.event_id IS NULL OR EXISTS (SELECT 1 FROM " . Db::t('events') . " ev WHERE ev.id = i.event_id AND ev.deleted_at IS NULL AND ev.visibility IN {$in}))
+            AND (i.photoshoot_id IS NULL OR EXISTS (SELECT 1 FROM " . Db::t('photoshoots') . " ps WHERE ps.id = i.photoshoot_id AND ps.deleted_at IS NULL AND ps.visibility IN {$in}))";
+    }
+
+    /** Kategorinavne for personer/bands (kategorier har ingen synlighed; deaktiverede vises ikke). @return array<int,list<string>> */
+    private static function categoryNames(string $kind, array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        global $wpdb;
+        [$t, $fk] = $kind === 'person' ? ['person_categories', 'person_id'] : ($kind === 'band' ? ['band_categories', 'band_id'] : ['organization_categories', 'organization_id']);
+        $out = [];
+        foreach ($wpdb->get_results($wpdb->prepare("SELECT x.{$fk} AS id, c.name FROM " . Db::t($t) . ' x JOIN ' . Db::t('categories') . ' c ON c.id = x.category_id AND c.is_active = 1 WHERE x.' . $fk . ' IN (' . Db::placeholders($ids) . ') ORDER BY c.parent_id IS NULL DESC, c.sort_order', ...$ids), ARRAY_A) ?: [] as $r) {
+            $out[(int) $r['id']][] = $r['name'];
+        }
+        return $out;
+    }
+
+    /** Det billede, en person/et band vises med: det primære, hvis det er synligt, ellers det første synlige. */
+    private static function cover(string $kind, int $id, ?int $primaryId, string $p, string $alt): ?array
+    {
+        global $wpdb;
+        [$t, $fk] = $kind === 'person' ? ['image_persons', 'person_id'] : ['image_bands', 'band_id'];
+        $vis = self::imageVisibleSql($p);
+        $r = null;
+        if ($primaryId) {
+            $r = $wpdb->get_row($wpdb->prepare('SELECT i.uid, i.attachment_id FROM ' . Db::t('images') . " i WHERE i.id = %d AND {$vis}", $primaryId), ARRAY_A);
+        }
+        $r ??= $wpdb->get_row($wpdb->prepare('SELECT i.uid, i.attachment_id FROM ' . Db::t($t) . ' x JOIN ' . Db::t('images') . " i ON i.id = x.image_id WHERE x.{$fk} = %d AND {$vis} ORDER BY x.sort_order, i.id LIMIT 1", $id), ARRAY_A);
+        return $r ? self::img($r['uid'], (int) $r['attachment_id'], $alt) : null;
+    }
+
+    // ------------------------------------------------------------------ Arkiv (personer)
+
+    /**
+     * @param array<string,mixed> $f q, category (navn), year, letter, sort (navn|seneste|begivenheder), page
+     */
+    public static function persons(string $p, array $f = []): array
+    {
+        if (!self::ok($p)) {
+            return ['items' => [], 'total' => 0, 'page' => 1, 'pages' => 0, 'letters' => [], 'years' => [], 'categories_all' => []];
+        }
+        global $wpdb;
+        $in = self::in($p);
+        $pre = self::pre($p);
+        $per = 48;
+        $page = max(1, (int) ($f['page'] ?? 1));
+        $where = ["p.deleted_at IS NULL", "p.visibility IN {$in}"];
+        $args = [];
+        $q = Text::clean((string) ($f['q'] ?? ''));
+        $ids = null;
+        if ($q !== '') {
+            $ids = self::searchIds('person', $q);
+            if ($ids === []) {
+                return ['items' => [], 'total' => 0, 'page' => 1, 'pages' => 0, 'letters' => [], 'years' => self::years($p), 'categories_all' => self::categoriesAll()];
+            }
+            $where[] = 'p.id IN (' . Db::placeholders($ids) . ')';
+            array_push($args, ...$ids);
+        }
+        if (!empty($f['category'])) {
+            $where[] = 'EXISTS (SELECT 1 FROM ' . Db::t('person_categories') . ' x JOIN ' . Db::t('categories') . ' c ON c.id = x.category_id LEFT JOIN ' . Db::t('categories') . ' pc ON pc.id = c.parent_id WHERE x.person_id = p.id AND (c.name = %s OR pc.name = %s))';
+            array_push($args, (string) $f['category'], (string) $f['category']);
+        }
+        if (!empty($f['year']) && (int) $f['year'] > 0) {
+            // Kun synlige begivenheder og synlig deltagelse tæller (aldrig ikke-offentlige).
+            $where[] = 'EXISTS (SELECT 1 FROM ' . Db::t('event_persons') . ' x JOIN ' . Db::t('events') . " e ON e.id = x.event_id AND e.deleted_at IS NULL AND e.visibility IN {$in}
+                WHERE x.person_id = p.id AND x.visibility IN {$in} AND x.participation <> 'relateret' AND e.start_year = %d)";
+            $args[] = (int) $f['year'];
+        }
+        $whereSql = implode(' AND ', $where);
+        $letters = [];
+        foreach ($wpdb->get_results($args ? $wpdb->prepare('SELECT p.sort_letter AS l, COUNT(*) AS n FROM ' . Db::t('persons') . " p WHERE {$whereSql} GROUP BY p.sort_letter", ...$args) : 'SELECT p.sort_letter AS l, COUNT(*) AS n FROM ' . Db::t('persons') . " p WHERE {$whereSql} GROUP BY p.sort_letter", ARRAY_A) ?: [] as $r) {
+            $letters[$r['l']] = (int) $r['n'];
+        }
+        if (!empty($f['letter'])) {
+            $whereSql .= ' AND p.sort_letter = %s';
+            $args[] = mb_strtoupper((string) $f['letter']);
+        }
+        $order = match ($f['sort'] ?? 'navn') {
+            'seneste' => "p.{$pre}last_photo_date IS NULL, p.{$pre}last_photo_date DESC, p.sort_name",
+            'begivenheder' => "p.{$pre}event_count DESC, p.sort_name",
+            default => 'p.sort_name',
+        };
+        $total = (int) $wpdb->get_var($args ? $wpdb->prepare('SELECT COUNT(*) FROM ' . Db::t('persons') . " p WHERE {$whereSql}", ...$args) : 'SELECT COUNT(*) FROM ' . Db::t('persons') . " p WHERE {$whereSql}");
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT p.id, p.slug, p.display_name, p.artist_name, p.profession, (SELECT n.country_code FROM " . Db::t('person_nationalities') . " n WHERE n.person_id = p.id ORDER BY n.country_code LIMIT 1) AS nationality, p.visibility, p.basic_only, p.primary_image_id, p.sort_letter,
+                    p.{$pre}status AS st, p.{$pre}event_count AS ec, p.{$pre}first_photo_date AS fd, p.{$pre}last_photo_date AS ld
+             FROM " . Db::t('persons') . " p WHERE {$whereSql} ORDER BY {$order} LIMIT %d OFFSET %d",
+            ...array_merge($args, [$per, ($page - 1) * $per])
+        ), ARRAY_A) ?: [];
+        $cats = self::categoryNames('person', array_map(static fn(array $r): int => (int) $r['id'], $rows));
+        $items = [];
+        foreach ($rows as $r) {
+            $items[] = self::personCard($r, $cats[(int) $r['id']] ?? [], $p);
+        }
+        return ['items' => $items, 'total' => $total, 'page' => $page, 'pages' => (int) ceil($total / $per), 'letters' => $letters, 'years' => self::years($p), 'categories_all' => self::categoriesAll()];
+    }
+
+    private static function personCard(array $r, array $cats, string $p): array
+    {
+        $basic = (bool) (int) $r['basic_only'];
+        $card = [
+            'type' => 'person', 'slug' => $r['slug'], 'url' => self::url('person', $r['slug']), 'name' => $r['display_name'],
+            'profession' => $r['profession'], 'categories' => $cats, 'country' => $r['nationality'],
+            'gk_only' => self::gkOnly($p, $r['visibility']), 'basic' => $basic,
+        ];
+        if ($basic) {
+            return $card;
+        }
+        $latest = self::latestEvent('person', (int) $r['id'], $p);
+        return $card + [
+            'aka' => $r['artist_name'] ?: null,
+            'status' => $r['st'] ?: 'relateret',
+            'events' => (int) $r['ec'],
+            'first_year' => self::year($r['fd']), 'last_year' => self::year($r['ld']),
+            'latest' => $latest,
+            'image' => self::cover('person', (int) $r['id'], $r['primary_image_id'] ? (int) $r['primary_image_id'] : null, $p, $r['display_name']),
+        ];
+    }
+
+    /** Seneste synlige begivenhed, hvor personen/bandet er fotograferet. */
+    private static function latestEvent(string $kind, int $id, string $p): ?array
+    {
+        global $wpdb;
+        $in = self::in($p);
+        [$t, $fk, $part] = $kind === 'person' ? ['event_persons', 'person_id', "AND x.participation <> 'relateret'"] : ['event_bands', 'band_id', ''];
+        $r = $wpdb->get_row($wpdb->prepare(
+            'SELECT e.slug, e.name, e.sort_date, e.visibility FROM ' . Db::t($t) . ' x JOIN ' . Db::t('events') . " e ON e.id = x.event_id AND e.deleted_at IS NULL AND e.visibility IN {$in}
+             WHERE x.{$fk} = %d AND x.visibility IN {$in} {$part} ORDER BY e.sort_date DESC LIMIT 1",
+            $id
+        ), ARRAY_A);
+        return $r ? ['name' => $r['name'], 'year' => self::year($r['sort_date']), 'url' => self::url('begivenhed', $r['slug'])] : null;
+    }
+
+    /** År med synlige begivenheder (til filteret). @return list<int> */
+    private static function years(string $p): array
+    {
+        global $wpdb;
+        $in = self::in($p);
+        return array_map('intval', $wpdb->get_col('SELECT DISTINCT start_year FROM ' . Db::t('events') . " WHERE deleted_at IS NULL AND visibility IN {$in} AND start_year IS NOT NULL ORDER BY start_year DESC") ?: []);
+    }
+
+    /** Hovedkategorier (til filterknapperne). @return list<string> */
+    private static function categoriesAll(): array
+    {
+        global $wpdb;
+        return $wpdb->get_col('SELECT name FROM ' . Db::t('categories') . ' WHERE parent_id IS NULL AND is_active = 1 ORDER BY sort_order, name') ?: [];
+    }
+
+    /**
+     * Søgning i navne og andre navne – ALDRIG i kontekst (medlemmer, deltagere, steder), som kan rumme skjulte relationer.
+     * @return list<int>
+     */
+    private static function searchIds(string $type, string $q): array
+    {
+        $out = [];
+        foreach (SearchIndex::find($type, $q, 300) as $id => $m) {
+            if (in_array($m['field'], ['navn', 'alias', 'stavning'], true)) {
+                $out[] = (int) $id;
+            }
+        }
+        return $out;
+    }
+
+    // ------------------------------------------------------------------ Personprofil
+
+    public static function person(string $slug, string $p): ?array
+    {
+        if (!self::ok($p)) {
+            return null;
+        }
+        global $wpdb;
+        $in = self::in($p);
+        $pre = self::pre($p);
+        $r = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . Db::t('persons') . " WHERE slug = %s AND deleted_at IS NULL AND visibility IN {$in}", $slug), ARRAY_A);
+        if (!$r) {
+            return null;
+        }
+        $id = (int) $r['id'];
+        $cats = self::categoryNames('person', [$id])[$id] ?? [];
+        $out = [
+            'type' => 'person', 'slug' => $r['slug'], 'url' => self::url('person', $r['slug']), 'name' => $r['display_name'],
+            'profession' => $r['profession'], 'categories' => $cats,
+            'country' => $wpdb->get_var($wpdb->prepare('SELECT country_code FROM ' . Db::t('person_nationalities') . ' WHERE person_id = %d ORDER BY country_code LIMIT 1', $id)),
+            'gk_only' => self::gkOnly($p, $r['visibility']), 'basic' => (bool) (int) $r['basic_only'],
+        ];
+        if ($out['basic']) {
+            return $out;
+        }
+        $aka = array_values(array_filter(array_merge([$r['artist_name']], $wpdb->get_col($wpdb->prepare("SELECT alias FROM " . Db::t('person_aliases') . " WHERE person_id = %d AND alias_type = 'kunstnernavn'", $id)) ?: [])));
+        $status = $r[$pre . 'status'] ?: 'relateret';
+        $out += [
+            'aka' => array_values(array_unique(array_filter($aka, static fn($a): bool => Text::fold((string) $a) !== Text::fold((string) $r['display_name'])))),
+            'description' => (int) $r['description_visible'] && $r['description_public'] ? wp_strip_all_tags((string) $r['description_public']) : null,
+            'status' => $status, 'status_label' => self::STATUS_LABEL[$status] ?? '',
+            'counts' => ['events' => (int) $r[$pre . 'event_count'], 'images' => (int) $r[$pre . 'image_count'], 'first_year' => self::year($r[$pre . 'first_photo_date']), 'last_year' => self::year($r[$pre . 'last_photo_date'])],
+            'image' => self::cover('person', $id, $r['primary_image_id'] ? (int) $r['primary_image_id'] : null, $p, $r['display_name']),
+            'bands' => self::groupsOf('band', $id, $p),
+            'organizations' => self::groupsOf('organization', $id, $p),
+            'events' => self::personEvents($id, $r['display_name'], $p),
+            'links' => self::links('person', $id, $r['visibility'], $p),
+        ];
+        return $out;
+    }
+
+    /** Synlige medlemskaber (medlemskab og band/organisation synlige). */
+    private static function groupsOf(string $kind, int $personId, string $p): array
+    {
+        global $wpdb;
+        $in = self::in($p);
+        [$mt, $gt, $fk, $extra, $url] = $kind === 'band' ? ['band_memberships', 'bands', 'band_id', 'instrument', 'band'] : ['organization_memberships', 'organizations', 'organization_id', 'title', null];
+        $rows = $wpdb->get_results($wpdb->prepare(
+            'SELECT g.slug, g.name, g.visibility AS gvis, m.visibility AS mvis, m.role, m.' . $extra . ' AS extra, m.start_year, m.end_year, m.is_current FROM ' . Db::t($mt) . ' m JOIN ' . Db::t($gt) . " g ON g.id = m.{$fk} AND g.deleted_at IS NULL AND g.visibility IN {$in}
+             WHERE m.person_id = %d AND m.visibility IN {$in} ORDER BY m.is_current DESC, m.start_year DESC",
+            $personId
+        ), ARRAY_A) ?: [];
+        return array_map(static fn(array $m): array => [
+            'name' => $m['name'], 'url' => $url ? self::url($url, $m['slug']) : null,
+            'role' => trim(implode(', ', array_filter([$m['extra'], $m['role']]))) ?: null,
+            'period' => self::period($m['start_year'], $m['end_year'], (bool) (int) $m['is_current']),
+            'current' => (bool) (int) $m['is_current'],
+            'gk_only' => self::gkOnly($p, $m['gvis'], $m['mvis']),
+        ], $rows);
+    }
+
+    private static function period(?string $from, ?string $to, bool $current): ?string
+    {
+        if ($from === null && $to === null) {
+            return null;
+        }
+        return trim(($from ?? '?') . '–' . ($to ?? ($current ? '' : '?')));
+    }
+
+    /** Begivenheder med synlig deltagelse (direkte eller via en synlig fotografering), nyeste først, med synlige billeder. */
+    private static function personEvents(int $personId, string $name, string $p): array
+    {
+        global $wpdb;
+        $in = self::in($p);
+        $e = Db::t('events');
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT e.id, e.slug, e.name, e.sort_date, e.visibility AS evis, x.visibility AS rvis, x.participation, e.start_year, e.start_month, e.start_day, e.end_year, e.end_month, e.end_day, e.location_id
+             FROM " . Db::t('event_persons') . " x JOIN {$e} e ON e.id = x.event_id AND e.deleted_at IS NULL AND e.visibility IN {$in}
+             WHERE x.person_id = %d AND x.visibility IN {$in} AND x.participation <> 'relateret'
+             UNION
+             SELECT e.id, e.slug, e.name, e.sort_date, e.visibility AS evis, x.visibility AS rvis, x.participation, e.start_year, e.start_month, e.start_day, e.end_year, e.end_month, e.end_day, e.location_id
+             FROM " . Db::t('photoshoot_persons') . ' x JOIN ' . Db::t('photoshoots') . " s ON s.id = x.photoshoot_id AND s.deleted_at IS NULL AND s.visibility IN {$in}
+             JOIN {$e} e ON e.id = s.event_id AND e.deleted_at IS NULL AND e.visibility IN {$in}
+             WHERE x.person_id = %d AND x.visibility IN {$in} AND x.participation <> 'relateret'",
+            $personId,
+            $personId
+        ), ARRAY_A) ?: [];
+        $byEvent = [];
+        foreach ($rows as $r) {
+            $byEvent[(int) $r['id']] ??= $r;
+        }
+        uasort($byEvent, static fn(array $a, array $b): int => strcmp((string) $b['sort_date'], (string) $a['sort_date']));
+        $shown = (int) Settings::get('images_shown_per_event');
+        $out = [];
+        foreach ($byEvent as $eid => $r) {
+            // Bands, personen var med i ved begivenheden (kun synlige bands, synlig deltagelse og synligt medlemskab).
+            $with = $wpdb->get_col($wpdb->prepare(
+                'SELECT DISTINCT b.name FROM ' . Db::t('event_bands') . ' eb JOIN ' . Db::t('bands') . " b ON b.id = eb.band_id AND b.deleted_at IS NULL AND b.visibility IN {$in}
+                 JOIN " . Db::t('band_memberships') . " m ON m.band_id = b.id AND m.person_id = %d AND m.visibility IN {$in}
+                 WHERE eb.event_id = %d AND eb.visibility IN {$in}",
+                $personId,
+                $eid
+            )) ?: [];
+            $imgs = self::imagesFor('person', $personId, $eid, $p, $name . ', ' . $r['name']);
+            $out[] = [
+                'name' => $r['name'], 'url' => self::url('begivenhed', $r['slug']),
+                'date' => Events::dateLabel(self::parts($r, 'start'), self::parts($r, 'end')),
+                'location' => self::location($r['location_id'] ? (int) $r['location_id'] : null),
+                'with' => $with,
+                'gk_only' => self::gkOnly($p, $r['evis'], $r['rvis']),
+                'images' => array_slice($imgs, 0, $shown), 'more' => array_slice($imgs, $shown),
+            ];
+        }
+        // Synlige billeder uden begivenhed.
+        $loose = self::imagesFor('person', $personId, null, $p, $name);
+        if ($loose !== []) {
+            $out[] = ['name' => 'Andre billeder', 'url' => null, 'date' => null, 'location' => null, 'with' => [], 'gk_only' => false, 'images' => array_slice($loose, 0, $shown), 'more' => array_slice($loose, $shown)];
+        }
+        return $out;
+    }
+
+    /** @return array{0:?int,1:?int,2:?int} */
+    private static function parts(array $r, string $pre): array
+    {
+        $i = static fn($v): ?int => $v === null || $v === '' ? null : (int) $v;
+        return [$i($r[$pre . '_year']), $i($r[$pre . '_month']), $i($r[$pre . '_day'])];
+    }
+
+    private static function location(?int $id): ?string
+    {
+        if (!$id) {
+            return null;
+        }
+        global $wpdb;
+        $l = $wpdb->get_row($wpdb->prepare('SELECT name, city FROM ' . Db::t('locations') . ' WHERE id = %d', $id), ARRAY_A);
+        return $l ? Events::placeLabel($l['name'], $l['city']) : null;
+    }
+
+    /** Synlige billeder af en person/et band ved en begivenhed (eller uden begivenhed), i profilens rækkefølge. */
+    private static function imagesFor(string $kind, int $id, ?int $eventId, string $p, string $alt): array
+    {
+        global $wpdb;
+        [$t, $fk] = $kind === 'person' ? ['image_persons', 'person_id'] : ['image_bands', 'band_id'];
+        $vis = self::imageVisibleSql($p);
+        $ev = $eventId === null ? 'i.event_id IS NULL' : 'i.event_id = ' . (int) $eventId;
+        $rows = $wpdb->get_results($wpdb->prepare('SELECT i.uid, i.attachment_id, i.caption, i.visibility FROM ' . Db::t($t) . ' x JOIN ' . Db::t('images') . " i ON i.id = x.image_id WHERE x.{$fk} = %d AND {$ev} AND {$vis} ORDER BY x.sort_order, i.id", $id), ARRAY_A) ?: [];
+        return array_map(static fn(array $r): array => self::img($r['uid'], (int) $r['attachment_id'], $r['caption'] ?: $alt) + ['gk_only' => self::gkOnly($p, $r['visibility'])], $rows);
+    }
+
+    /** Synlige arkivlinks på en profil: linket, profilen og linkets begivenhed skal alle være synlige. */
+    private static function links(string $type, int $targetId, string $targetVis, string $p): array
+    {
+        global $wpdb;
+        $in = self::in($p);
+        $rows = $wpdb->get_results($wpdb->prepare(
+            'SELECT a.title, a.url, a.link_type, a.visibility, e.visibility AS evis FROM ' . Db::t('archive_link_targets') . ' x JOIN ' . Db::t('archive_links') . " a ON a.id = x.archive_link_id AND a.deleted_at IS NULL AND a.visibility IN {$in}
+             LEFT JOIN " . Db::t('events') . " e ON e.id = a.event_id
+             WHERE x.target_type = %s AND x.target_id = %d AND (a.event_id IS NULL OR (e.deleted_at IS NULL AND e.visibility IN {$in})) ORDER BY x.sort_order",
+            $type,
+            $targetId
+        ), ARRAY_A) ?: [];
+        $types = \Fotoindeks\Domain\ArchiveLinks::TYPES;
+        return array_map(static fn(array $r): array => [
+            'title' => $r['title'], 'url' => esc_url_raw($r['url'], ['http', 'https']), 'host' => (string) wp_parse_url($r['url'], PHP_URL_HOST),
+            'link_type' => $types[$r['link_type']] ?? '', 'gk_only' => self::gkOnly($p, $r['visibility'], $targetVis, $r['evis']),
+        ], $rows);
+    }
+
+    // ------------------------------------------------------------------ Bands
+
+    public static function bands(string $p, array $f = []): array
+    {
+        if (!self::ok($p)) {
+            return ['items' => [], 'total' => 0];
+        }
+        global $wpdb;
+        $in = self::in($p);
+        $pre = self::pre($p);
+        $where = "b.deleted_at IS NULL AND b.visibility IN {$in}";
+        $args = [];
+        $q = Text::clean((string) ($f['q'] ?? ''));
+        if ($q !== '') {
+            $ids = self::searchIds('band', $q);
+            if ($ids === []) {
+                return ['items' => [], 'total' => 0];
+            }
+            $where .= ' AND b.id IN (' . Db::placeholders($ids) . ')';
+            $args = $ids;
+        }
+        $order = ($f['sort'] ?? '') === 'seneste' ? "b.{$pre}last_photo_date IS NULL, b.{$pre}last_photo_date DESC, b.sort_name" : 'b.sort_name';
+        $sql = "SELECT b.id, b.slug, b.name, b.genre, b.country_code, b.visibility, b.basic_only, b.primary_image_id, b.{$pre}event_count AS ec, b.{$pre}first_photo_date AS fd, b.{$pre}last_photo_date AS ld FROM " . Db::t('bands') . " b WHERE {$where} ORDER BY {$order}";
+        $rows = $wpdb->get_results($args ? $wpdb->prepare($sql, ...$args) : $sql, ARRAY_A) ?: [];
+        $cats = self::categoryNames('band', array_map(static fn(array $r): int => (int) $r['id'], $rows));
+        $items = array_map(static function (array $r) use ($p, $cats): array {
+            $card = ['type' => 'band', 'slug' => $r['slug'], 'url' => self::url('band', $r['slug']), 'name' => $r['name'], 'categories' => $cats[(int) $r['id']] ?? [], 'country' => $r['country_code'], 'gk_only' => self::gkOnly($p, $r['visibility']), 'basic' => (bool) (int) $r['basic_only']];
+            if ($card['basic']) {
+                return $card;
+            }
+            return $card + ['genre' => $r['genre'], 'events' => (int) $r['ec'], 'first_year' => self::year($r['fd']), 'last_year' => self::year($r['ld']),
+                'latest' => self::latestEvent('band', (int) $r['id'], $p), 'image' => self::cover('band', (int) $r['id'], $r['primary_image_id'] ? (int) $r['primary_image_id'] : null, $p, $r['name'])];
+        }, $rows);
+        return ['items' => $items, 'total' => count($items)];
+    }
+
+    public static function band(string $slug, string $p): ?array
+    {
+        if (!self::ok($p)) {
+            return null;
+        }
+        global $wpdb;
+        $in = self::in($p);
+        $pre = self::pre($p);
+        $b = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . Db::t('bands') . " WHERE slug = %s AND deleted_at IS NULL AND visibility IN {$in}", $slug), ARRAY_A);
+        if (!$b) {
+            return null;
+        }
+        $id = (int) $b['id'];
+        $out = ['type' => 'band', 'slug' => $b['slug'], 'url' => self::url('band', $b['slug']), 'name' => $b['name'], 'categories' => self::categoryNames('band', [$id])[$id] ?? [], 'country' => $b['country_code'], 'gk_only' => self::gkOnly($p, $b['visibility']), 'basic' => (bool) (int) $b['basic_only']];
+        if ($out['basic']) {
+            return $out;
+        }
+        // Kun synlige medlemmer (person og medlemskab). Skjulte medlemmer tælles heller ikke (U11).
+        $members = $wpdb->get_results($wpdb->prepare(
+            'SELECT p.slug, p.display_name, p.visibility AS pvis, p.basic_only, m.visibility AS mvis, m.role, m.instrument, m.start_year, m.end_year, m.is_current FROM ' . Db::t('band_memberships') . ' m
+             JOIN ' . Db::t('persons') . " p ON p.id = m.person_id AND p.deleted_at IS NULL AND p.visibility IN {$in}
+             WHERE m.band_id = %d AND m.visibility IN {$in} ORDER BY m.is_current DESC, m.start_year, p.sort_name",
+            $id
+        ), ARRAY_A) ?: [];
+        $toMember = static fn(array $m): array => ['name' => $m['display_name'], 'url' => self::url('person', $m['slug']), 'role' => trim(implode(', ', array_filter([$m['instrument'], $m['role']]))) ?: null, 'period' => self::period($m['start_year'], $m['end_year'], (bool) (int) $m['is_current']), 'gk_only' => self::gkOnly($p, $m['pvis'], $m['mvis'])];
+        $shown = (int) Settings::get('images_shown_per_event');
+        $events = [];
+        foreach ($wpdb->get_results($wpdb->prepare(
+            'SELECT e.id, e.slug, e.name, e.sort_date, e.visibility AS evis, x.visibility AS rvis, e.start_year, e.start_month, e.start_day, e.end_year, e.end_month, e.end_day, e.location_id FROM ' . Db::t('event_bands') . ' x
+             JOIN ' . Db::t('events') . " e ON e.id = x.event_id AND e.deleted_at IS NULL AND e.visibility IN {$in} WHERE x.band_id = %d AND x.visibility IN {$in} ORDER BY e.sort_date DESC",
+            $id
+        ), ARRAY_A) ?: [] as $r) {
+            $individual = $wpdb->get_col($wpdb->prepare(
+                'SELECT p.display_name FROM ' . Db::t('event_persons') . ' x JOIN ' . Db::t('persons') . " p ON p.id = x.person_id AND p.deleted_at IS NULL AND p.visibility IN {$in}
+                 JOIN " . Db::t('band_memberships') . " m ON m.person_id = p.id AND m.band_id = %d AND m.visibility IN {$in}
+                 WHERE x.event_id = %d AND x.participation = 'individuel' AND x.visibility IN {$in} GROUP BY p.id, p.display_name, p.sort_name ORDER BY p.sort_name",
+                $id,
+                (int) $r['id']
+            )) ?: [];
+            $imgs = self::imagesFor('band', $id, (int) $r['id'], $p, $b['name'] . ', ' . $r['name']);
+            $events[] = ['name' => $r['name'], 'url' => self::url('begivenhed', $r['slug']), 'date' => Events::dateLabel(self::parts($r, 'start'), self::parts($r, 'end')), 'location' => self::location($r['location_id'] ? (int) $r['location_id'] : null), 'individual' => $individual, 'gk_only' => self::gkOnly($p, $r['evis'], $r['rvis']), 'images' => array_slice($imgs, 0, $shown), 'more' => array_slice($imgs, $shown)];
+        }
+        return $out + [
+            'genre' => $b['genre'], 'founded' => $b['founded_year'] ? (int) $b['founded_year'] : null, 'dissolved' => $b['dissolved_year'] ? (int) $b['dissolved_year'] : null,
+            'description' => (int) $b['description_visible'] && $b['description_public'] ? wp_strip_all_tags((string) $b['description_public']) : null,
+            'counts' => ['events' => (int) $b[$pre . 'event_count'], 'images' => (int) $b[$pre . 'image_count'], 'first_year' => self::year($b[$pre . 'first_photo_date']), 'last_year' => self::year($b[$pre . 'last_photo_date'])],
+            'image' => self::cover('band', $id, $b['primary_image_id'] ? (int) $b['primary_image_id'] : null, $p, $b['name']),
+            'members' => array_map($toMember, array_values(array_filter($members, static fn(array $m): bool => (bool) (int) $m['is_current']))),
+            'former' => array_map($toMember, array_values(array_filter($members, static fn(array $m): bool => !(int) $m['is_current']))),
+            'events' => $events,
+            'links' => self::links('band', $id, $b['visibility'], $p),
+        ];
+    }
+
+    // ------------------------------------------------------------------ Begivenheder
+
+    public static function events(string $p, array $f = []): array
+    {
+        if (!self::ok($p)) {
+            return ['items' => [], 'total' => 0, 'years' => []];
+        }
+        global $wpdb;
+        $in = self::in($p);
+        $where = "e.deleted_at IS NULL AND e.visibility IN {$in}";
+        $args = [];
+        if (!empty($f['year'])) {
+            $where .= ' AND e.start_year = %d';
+            $args[] = (int) $f['year'];
+        }
+        $q = Text::clean((string) ($f['q'] ?? ''));
+        if ($q !== '') {
+            $ids = self::searchIds('event', $q);
+            if ($ids === []) {
+                return ['items' => [], 'total' => 0, 'years' => self::years($p)];
+            }
+            $where .= ' AND e.id IN (' . Db::placeholders($ids) . ')';
+            array_push($args, ...$ids);
+        }
+        $sql = 'SELECT e.id, e.slug, e.name, e.sort_date, e.visibility, e.start_year, e.start_month, e.start_day, e.end_year, e.end_month, e.end_day, e.location_id,
+                (SELECT t.name FROM ' . Db::t('event_types') . ' t WHERE t.id = e.event_type_id) AS tname FROM ' . Db::t('events') . " e WHERE {$where} ORDER BY e.sort_date IS NULL, e.sort_date DESC LIMIT 500";
+        $rows = $wpdb->get_results($args ? $wpdb->prepare($sql, ...$args) : $sql, ARRAY_A) ?: [];
+        $items = [];
+        foreach ($rows as $r) {
+            $who = self::eventParticipantNames((int) $r['id'], $p);
+            $items[] = ['type' => 'event', 'slug' => $r['slug'], 'url' => self::url('begivenhed', $r['slug']), 'name' => $r['name'], 'event_type' => $r['tname'],
+                'date' => Events::dateLabel(self::parts($r, 'start'), self::parts($r, 'end')), 'year' => $r['start_year'] ? (int) $r['start_year'] : null,
+                'location' => self::location($r['location_id'] ? (int) $r['location_id'] : null), 'with' => array_slice($who, 0, 6), 'others' => max(0, count($who) - 6),
+                'gk_only' => self::gkOnly($p, $r['visibility'])];
+        }
+        return ['items' => $items, 'total' => count($items), 'years' => self::years($p)];
+    }
+
+    /** Navne på synlige bands og personer ved en begivenhed. @return list<string> */
+    private static function eventParticipantNames(int $eventId, string $p): array
+    {
+        global $wpdb;
+        $in = self::in($p);
+        $bands = $wpdb->get_col($wpdb->prepare('SELECT b.name FROM ' . Db::t('event_bands') . ' x JOIN ' . Db::t('bands') . " b ON b.id = x.band_id AND b.deleted_at IS NULL AND b.visibility IN {$in} WHERE x.event_id = %d AND x.visibility IN {$in} ORDER BY b.sort_name", $eventId)) ?: [];
+        $persons = $wpdb->get_col($wpdb->prepare('SELECT p.display_name FROM ' . Db::t('event_persons') . ' x JOIN ' . Db::t('persons') . " p ON p.id = x.person_id AND p.deleted_at IS NULL AND p.visibility IN {$in} WHERE x.event_id = %d AND x.visibility IN {$in} AND x.participation <> 'relateret' ORDER BY p.sort_name", $eventId)) ?: [];
+        return array_merge($bands, $persons);
+    }
+
+    public static function event(string $slug, string $p): ?array
+    {
+        if (!self::ok($p)) {
+            return null;
+        }
+        global $wpdb;
+        $in = self::in($p);
+        $e = $wpdb->get_row($wpdb->prepare(
+            'SELECT e.*, t.name AS tname, s.name AS sname, s.visibility AS svis, s.deleted_at AS sdel FROM ' . Db::t('events') . ' e LEFT JOIN ' . Db::t('event_types') . ' t ON t.id = e.event_type_id
+             LEFT JOIN ' . Db::t('event_series') . " s ON s.id = e.series_id WHERE e.slug = %s AND e.deleted_at IS NULL AND e.visibility IN {$in}",
+            $slug
+        ), ARRAY_A);
+        if (!$e) {
+            return null;
+        }
+        $id = (int) $e['id'];
+        $seriesVisible = $e['series_id'] !== null && $e['sdel'] === null && Perspective::allows($p, (string) $e['svis']);
+        $bands = [];
+        foreach ($wpdb->get_results($wpdb->prepare('SELECT b.id, b.slug, b.name, b.visibility AS bvis, x.visibility AS rvis FROM ' . Db::t('event_bands') . ' x JOIN ' . Db::t('bands') . " b ON b.id = x.band_id AND b.deleted_at IS NULL AND b.visibility IN {$in} WHERE x.event_id = %d AND x.visibility IN {$in} ORDER BY b.sort_name", $id), ARRAY_A) ?: [] as $b) {
+            $bands[] = ['name' => $b['name'], 'url' => self::url('band', $b['slug']), 'gk_only' => self::gkOnly($p, $e['visibility'], $b['bvis'], $b['rvis'])];
+        }
+        $persons = [];
+        foreach ($wpdb->get_results($wpdb->prepare("SELECT p.slug, p.display_name, p.visibility AS pvis, x.visibility AS rvis, x.participation FROM " . Db::t('event_persons') . ' x JOIN ' . Db::t('persons') . " p ON p.id = x.person_id AND p.deleted_at IS NULL AND p.visibility IN {$in} WHERE x.event_id = %d AND x.visibility IN {$in} AND x.participation <> 'relateret' ORDER BY p.sort_name", $id), ARRAY_A) ?: [] as $r) {
+            $persons[] = ['name' => $r['display_name'], 'url' => self::url('person', $r['slug']), 'participation' => $r['participation'] === 'individuel' ? 'Individuelt' : 'I gruppe', 'gk_only' => self::gkOnly($p, $e['visibility'], $r['pvis'], $r['rvis'])];
+        }
+        $orgs = array_map(static fn(array $o): array => ['name' => $o['name'], 'gk_only' => self::gkOnly($p, $e['visibility'], $o['ovis'], $o['rvis'])], $wpdb->get_results($wpdb->prepare('SELECT o.name, o.visibility AS ovis, x.visibility AS rvis FROM ' . Db::t('event_organizations') . ' x JOIN ' . Db::t('organizations') . " o ON o.id = x.organization_id AND o.deleted_at IS NULL AND o.visibility IN {$in} WHERE x.event_id = %d AND x.visibility IN {$in} ORDER BY o.sort_name", $id), ARRAY_A) ?: []);
+        $vis = self::imageVisibleSql($p);
+        $images = [];
+        foreach ($wpdb->get_results($wpdb->prepare('SELECT i.id, i.uid, i.attachment_id, i.caption, i.visibility FROM ' . Db::t('images') . " i WHERE i.event_id = %d AND {$vis} ORDER BY COALESCE(i.sort_date, ''), i.id", $id), ARRAY_A) ?: [] as $r) {
+            // Billedets markeringer: kun synlige personer/bands med synlig deltagelse.
+            $names = array_merge(
+                $wpdb->get_col($wpdb->prepare('SELECT b.name FROM ' . Db::t('image_bands') . ' x JOIN ' . Db::t('bands') . " b ON b.id = x.band_id AND b.deleted_at IS NULL AND b.visibility IN {$in} JOIN " . Db::t('event_bands') . " eb ON eb.band_id = b.id AND eb.event_id = %d AND eb.visibility IN {$in} WHERE x.image_id = %d", $id, (int) $r['id'])) ?: [],
+                $wpdb->get_col($wpdb->prepare('SELECT p.display_name FROM ' . Db::t('image_persons') . ' x JOIN ' . Db::t('persons') . " p ON p.id = x.person_id AND p.deleted_at IS NULL AND p.visibility IN {$in} JOIN " . Db::t('event_persons') . " ep ON ep.person_id = p.id AND ep.event_id = %d AND ep.visibility IN {$in} WHERE x.image_id = %d", $id, (int) $r['id'])) ?: []
+            );
+            $images[] = self::img($r['uid'], (int) $r['attachment_id'], $r['caption'] ?: trim(implode(', ', $names) . ', ' . $e['name'], ', ')) + ['with' => $names, 'gk_only' => self::gkOnly($p, $r['visibility'], $e['visibility'])];
+        }
+        $others = [];
+        if ($seriesVisible) {
+            foreach ($wpdb->get_results($wpdb->prepare('SELECT slug, name, start_year, visibility FROM ' . Db::t('events') . " WHERE series_id = %d AND id <> %d AND deleted_at IS NULL AND visibility IN {$in} ORDER BY sort_date DESC", (int) $e['series_id'], $id), ARRAY_A) ?: [] as $o) {
+                $others[] = ['name' => $o['name'], 'url' => self::url('begivenhed', $o['slug']), 'year' => $o['start_year'] ? (int) $o['start_year'] : null, 'gk_only' => self::gkOnly($p, $o['visibility'])];
+            }
+        }
+        return [
+            'type' => 'event', 'slug' => $e['slug'], 'url' => self::url('begivenhed', $e['slug']), 'name' => $e['name'], 'event_type' => $e['tname'],
+            'date' => Events::dateLabel(self::parts($e, 'start'), self::parts($e, 'end')), 'year' => $e['start_year'] ? (int) $e['start_year'] : null,
+            'location' => self::location($e['location_id'] ? (int) $e['location_id'] : null), 'organizer' => $e['organizer'],
+            'series' => $seriesVisible ? $e['sname'] : null, 'others' => $others,
+            'description' => (int) $e['description_visible'] && $e['description_public'] ? wp_strip_all_tags((string) $e['description_public']) : null,
+            'bands' => $bands, 'persons' => $persons, 'organizations' => $orgs, 'images' => $images,
+            'links' => self::links('event', $id, $e['visibility'], $p),
+            'gk_only' => self::gkOnly($p, $e['visibility']),
+        ];
+    }
+
+    // ------------------------------------------------------------------ Søgning, kontakt og sitemap
+
+    public static function search(string $q, string $p): array
+    {
+        $q = Text::clean($q);
+        if (!self::ok($p) || mb_strlen($q) < 2) {
+            return ['query' => $q, 'results' => []];
+        }
+        return ['query' => $q, 'results' => [
+            'persons' => array_slice(self::persons($p, ['q' => $q])['items'], 0, 20),
+            'bands' => array_slice(self::bands($p, ['q' => $q])['items'], 0, 20),
+            'events' => array_slice(self::events($p, ['q' => $q])['items'], 0, 20),
+        ]];
+    }
+
+    public static function contact(string $p): ?array
+    {
+        $c = (array) Settings::get('contact');
+        if (!self::ok($p) || !Perspective::allows($p, (string) ($c['visibility'] ?? 'ikke_offentlig'))) {
+            return null;
+        }
+        return ['name' => (string) ($c['name'] ?? ''), 'email' => sanitize_email((string) ($c['email'] ?? '')), 'phone' => (string) ($c['phone'] ?? ''), 'web' => esc_url_raw((string) ($c['web'] ?? ''), ['http', 'https']), 'intro' => (string) Settings::get('preview_intro')];
+    }
+
+    /** Offentlige adresser til sitemap – kun det offentlige perspektiv. @return list<string> */
+    public static function sitemapUrls(): array
+    {
+        global $wpdb;
+        $in = self::in('pub');
+        $urls = [home_url('/'), home_url('/bands/'), home_url('/begivenheder/')];
+        foreach (['persons' => 'person', 'bands' => 'band', 'events' => 'begivenhed'] as $t => $kind) {
+            foreach ($wpdb->get_col('SELECT slug FROM ' . Db::t($t) . " WHERE deleted_at IS NULL AND visibility IN {$in} ORDER BY id") ?: [] as $slug) {
+                $urls[] = self::url($kind, (string) $slug);
+            }
+        }
+        return $urls;
+    }
+
+    // ------------------------------------------------------------------ "Vis skjulte" (kun administratorer)
+
+    /**
+     * Hvad der er skjult for perspektivet på en side, og hvorfor. Kun til administratorens preview-bjælke.
+     * @return list<array{name:string,reason:string}>
+     */
+    public static function hidden(string $view, string $slug, string $p): array
+    {
+        global $wpdb;
+        $reason = static fn(string $vis): string => $vis === 'ikke_offentlig' ? 'ikke-offentlig' : 'kun for godkendte';
+        $allowed = static fn(string $v): bool => Perspective::allows($p, $v);
+        $out = [];
+        if ($view === 'arkiv' || $view === 'bands' || $view === 'begivenheder') {
+            $t = ['arkiv' => 'persons', 'bands' => 'bands', 'begivenheder' => 'events'][$view];
+            $col = $t === 'persons' ? 'display_name' : 'name';
+            foreach ($wpdb->get_results('SELECT ' . $col . ' AS n, visibility FROM ' . Db::t($t) . ' WHERE deleted_at IS NULL ORDER BY ' . $col, ARRAY_A) ?: [] as $r) {
+                if (!$allowed($r['visibility'])) {
+                    $out[] = ['name' => $r['n'], 'reason' => 'Posten er ' . $reason($r['visibility'])];
+                }
+            }
+            return $out;
+        }
+        if ($view === 'person') {
+            $r = $wpdb->get_row($wpdb->prepare('SELECT id, visibility FROM ' . Db::t('persons') . ' WHERE slug = %s AND deleted_at IS NULL', $slug), ARRAY_A);
+            if (!$r) {
+                return [];
+            }
+            if (!$allowed($r['visibility'])) {
+                return [['name' => 'Hele profilen', 'reason' => 'Personen er ' . $reason($r['visibility'])]];
+            }
+            foreach ($wpdb->get_results($wpdb->prepare('SELECT e.name, e.visibility AS ev, x.visibility AS rv, x.participation FROM ' . Db::t('event_persons') . ' x JOIN ' . Db::t('events') . ' e ON e.id = x.event_id AND e.deleted_at IS NULL WHERE x.person_id = %d', (int) $r['id']), ARRAY_A) ?: [] as $x) {
+                if (!$allowed($x['ev'])) {
+                    $out[] = ['name' => $x['name'], 'reason' => 'Begivenheden er ' . $reason($x['ev'])];
+                } elseif (!$allowed($x['rv'])) {
+                    $out[] = ['name' => $x['name'], 'reason' => 'Deltagelsen er ' . $reason($x['rv'])];
+                } elseif ($x['participation'] === 'relateret') {
+                    $out[] = ['name' => $x['name'], 'reason' => 'Deltagelsen er ikke bekræftet'];
+                }
+            }
+            foreach ($wpdb->get_results($wpdb->prepare('SELECT b.name, b.visibility AS bv, m.visibility AS mv FROM ' . Db::t('band_memberships') . ' m JOIN ' . Db::t('bands') . ' b ON b.id = m.band_id AND b.deleted_at IS NULL WHERE m.person_id = %d', (int) $r['id']), ARRAY_A) ?: [] as $x) {
+                if (!$allowed($x['bv']) || !$allowed($x['mv'])) {
+                    $out[] = ['name' => 'Medlemskab: ' . $x['name'], 'reason' => (!$allowed($x['bv']) ? 'Bandet er ' . $reason($x['bv']) : 'Medlemskabet er ' . $reason($x['mv']))];
+                }
+            }
+            $n = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . Db::t('image_persons') . ' x JOIN ' . Db::t('images') . ' i ON i.id = x.image_id WHERE x.person_id = %d AND i.deleted_at IS NULL AND NOT (' . self::imageVisibleSql($p) . ')', (int) $r['id']));
+            if ($n) {
+                $out[] = ['name' => $n . ' billeder', 'reason' => 'Billedet eller dets begivenhed er ikke synligt'];
+            }
+            return $out;
+        }
+        return [];
+    }
+
+    /** Fjerner alt, der ikke er på whitelisten (sidste sikkerhedsnet før JSON). */
+    public static function whitelist(mixed $data): mixed
+    {
+        if (!is_array($data)) {
+            return $data;
+        }
+        $out = [];
+        foreach ($data as $k => $v) {
+            if (is_int($k) || in_array($k, self::ALLOWED_KEYS, true)) {
+                $out[$k] = self::whitelist($v);
+            }
+        }
+        return $out;
+    }
+}

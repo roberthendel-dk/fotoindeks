@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Fotoindeks\Rest;
 
+use Fotoindeks\Access\Access;
 use Fotoindeks\Domain\ArchiveLinks;
 use Fotoindeks\Domain\Bands;
 use Fotoindeks\Domain\Images;
@@ -246,6 +247,29 @@ final class Routes
         $r("/archive-links/{$U}/targets/(?P<type>person|band|organization|event|photoshoot)/(?P<target>[0-9A-HJKMNP-TV-Z]{26})", 'DELETE', static function (WP_REST_Request $q): array {
             ArchiveLinks::detach((string) $q['uid'], (string) $q['type'], (string) $q['target']);
             return ArchiveLinks::get((string) $q['uid']);
+        });
+
+        // ---- Indstillinger og adgang
+        $r('/settings', 'PUT', static fn(WP_REST_Request $q): array => Settings::save(self::body($q)));
+        $r('/access', 'GET', static fn(): array => Access::overview() + ['settings' => Settings::all()]);
+        $r('/access/password', 'POST', static function (WP_REST_Request $q): array {
+            Access::setPassword((string) (self::body($q)['password'] ?? ''));
+            return Access::overview() + ['settings' => Settings::all()];
+        });
+        $r('/access/close-sessions', 'POST', static fn(): array => ['closed' => Access::closeAllSessions()]);
+        $r('/invitations', 'POST', static fn(WP_REST_Request $q): WP_REST_Response => new WP_REST_Response(Access::createInvitation(self::body($q)), 201));
+        $r("/invitations/{$U}/revoke", 'POST', static function (WP_REST_Request $q): array {
+            Access::revokeInvitation((string) $q['uid']);
+            return Access::invitations();
+        });
+        $r("/invitations/{$U}/renew", 'POST', static function (WP_REST_Request $q): array {
+            Access::renewInvitation((string) $q['uid'], self::body($q));
+            return Access::invitations();
+        });
+        $r("/invitations/{$U}/send", 'POST', static function (WP_REST_Request $q): array {
+            $b = self::body($q);
+            Access::sendInvitation((string) $q['uid'], (string) ($b['url'] ?? ''), (string) ($b['email'] ?? ''));
+            return ['sent' => true];
         });
 
         $r('/lookup', 'GET', static fn(WP_REST_Request $q): array => Lookup::find((string) $q->get_param('type'), (string) $q->get_param('q'), max(1, min(20, (int) ($q->get_param('limit') ?: 8)))));
