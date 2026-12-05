@@ -204,6 +204,8 @@ final class Events
             'visibility' => $e['visibility'],
             'persons' => $participants['persons'], 'bands' => $participants['bands'], 'organizations' => $participants['organizations'],
             'photoshoots' => Participation::photoshoots($id),
+            'images' => Images::forEvent($id),
+            'archive_links' => ArchiveLinks::forTarget('event', $id),
             'summary' => $participants['summary'],
             'series_events' => $siblings,
             'deleted' => $e['deleted_at'] !== null, 'created_at' => $e['created_at'], 'updated_at' => $e['updated_at'],

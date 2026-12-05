@@ -14,6 +14,19 @@ if (!get_option('fotoindeks_delete_on_uninstall')) {
 }
 
 global $wpdb;
+// Billederne: vedhæftningerne og deres filer i den beskyttede mappe.
+foreach ($wpdb->get_col($wpdb->prepare("SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s", '_fotoindeks_image')) ?: [] as $attId) {
+    wp_delete_attachment((int) $attId, true);
+}
+$dir = trailingslashit(wp_get_upload_dir()['basedir']) . 'fotoindeks';
+if (is_dir($dir)) {
+    foreach (glob($dir . '/{,.}*', GLOB_BRACE) ?: [] as $f) {
+        if (is_file($f)) {
+            unlink($f);
+        }
+    }
+    @rmdir($dir);
+}
 $prefix = $wpdb->prefix . 'fi_';
 $tables = $wpdb->get_col($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($prefix) . '%')) ?: [];
 $wpdb->query('SET FOREIGN_KEY_CHECKS = 0');
@@ -21,7 +34,7 @@ foreach ($tables as $table) {
     $wpdb->query("DROP TABLE IF EXISTS `{$table}`");
 }
 $wpdb->query('SET FOREIGN_KEY_CHECKS = 1');
-foreach (['fotoindeks_db_version', 'fotoindeks_seeded', 'fotoindeks_settings', 'fotoindeks_delete_on_uninstall'] as $option) {
+foreach (['fotoindeks_db_version', 'fotoindeks_seeded', 'fotoindeks_settings', 'fotoindeks_delete_on_uninstall', 'fotoindeks_rewrite_version'] as $option) {
     delete_option($option);
 }
 remove_role('fotoindeks_administrator');

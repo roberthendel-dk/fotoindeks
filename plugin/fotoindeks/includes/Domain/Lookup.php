@@ -14,6 +14,7 @@ final class Lookup
         'band' => ['bands', 'name', 'p.genre', 'p.sort_name'],
         'organization' => ['organizations', 'name', 'p.city', 'p.sort_name'],
         'event' => ['events', 'name', 'p.sort_date', 'p.sort_date DESC'],
+        'archive_link' => ['archive_links', 'title', 'p.url', 'p.title'],
     ];
 
     /** @return list<array{uid:string,name:string,sub:?string,type:string,exact:bool}> */
@@ -45,6 +46,9 @@ final class Lookup
         $fold = Text::fold($q);
         return array_map(static function (array $r) use ($type, $fold): array {
             $sub = $r['sub'];
+            if ($type === 'archive_link' && $sub !== null) {
+                $sub = (string) parse_url((string) $sub, PHP_URL_HOST);
+            }
             if ($type === 'event' && $sub !== null) {
                 $sub = substr((string) $sub, 0, 4);
             }
@@ -66,7 +70,7 @@ final class Lookup
     public static function everything(string $q): array
     {
         $out = [];
-        foreach (array_keys(self::TYPES) as $type) {
+        foreach (['person', 'band', 'organization', 'event'] as $type) {
             $out[$type] = self::find($type, $q, 6);
         }
         return $out;

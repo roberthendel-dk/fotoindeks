@@ -174,6 +174,8 @@ final class Bands
             'visibility' => $b['visibility'], 'basic_only' => (bool) (int) $b['basic_only'],
             'members' => Memberships::forGroup('band', $id),
             'events' => Participation::eventsForBand($id),
+            'images' => Images::forTarget('band', $id),
+            'archive_links' => ArchiveLinks::forTarget('band', $id),
             'counts' => self::counts($b),
             'deleted' => $b['deleted_at'] !== null, 'created_at' => $b['created_at'], 'updated_at' => $b['updated_at'],
         ];

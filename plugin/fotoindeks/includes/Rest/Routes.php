@@ -3,7 +3,9 @@ declare(strict_types=1);
 
 namespace Fotoindeks\Rest;
 
+use Fotoindeks\Domain\ArchiveLinks;
 use Fotoindeks\Domain\Bands;
+use Fotoindeks\Domain\Images;
 use Fotoindeks\Domain\Categories;
 use Fotoindeks\Domain\Events;
 use Fotoindeks\Domain\Lookup;
@@ -40,6 +42,8 @@ final class Routes
             'statuses' => Status::LABELS,
             'visibility' => ['ikke_offentlig' => 'Ikke-offentlig', 'godkendte' => 'Kun godkendte', 'offentlig' => 'Offentlig'],
             'alias_types' => ['tidligere_navn' => 'Tidligere navn', 'stavemaade' => 'Stavemåde', 'kunstnernavn' => 'Kunstnernavn', 'andet' => 'Andet'],
+            'link_types' => ArchiveLinks::TYPES,
+            'providers' => ArchiveLinks::providers(),
             'event_types' => Events::types(),
             'organization_types' => Organizations::types(),
             'participation' => ['individuel' => 'Individuelt', 'gruppe' => 'I gruppe', 'relateret' => 'Ikke bekræftet'],
@@ -176,6 +180,74 @@ final class Routes
             Places::updateSeries((string) $q['uid'], self::body($q));
             return Places::series();
         });
+        // ---- Billeder
+        $r('/images', 'GET', static fn(WP_REST_Request $q): array => Images::list($q->get_query_params()));
+        $r('/images', 'POST', static function (WP_REST_Request $q): WP_REST_Response {
+            $file = $q->get_file_params()['file'] ?? null;
+            if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file((string) $file['tmp_name'])) {
+                $code = is_array($file) ? (int) ($file['error'] ?? 0) : UPLOAD_ERR_NO_FILE;
+                throw new ValidationError(in_array($code, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) ? 'Filen er for stor til webhotellets uploadgrænse.' : 'Vælg en billedfil.', ['file' => 'mangler']);
+            }
+            $data = json_decode((string) $q->get_param('data'), true);
+            return new WP_REST_Response(Images::create((string) $file['tmp_name'], (string) $file['name'], is_array($data) ? $data : []), 201);
+        });
+        $r('/images/batch', 'POST', static function (WP_REST_Request $q): array {
+            $b = self::body($q);
+            return ['saved' => Images::batch((array) ($b['items'] ?? []), (array) ($b['common'] ?? []))];
+        });
+        $r('/images/order', 'POST', static function (WP_REST_Request $q): array {
+            $b = self::body($q);
+            Images::order((string) ($b['kind'] ?? ''), (string) ($b['target'] ?? ''), (array) ($b['images'] ?? []));
+            return ['saved' => true];
+        });
+        $r('/primary-image', 'PUT', static function (WP_REST_Request $q): array {
+            $b = self::body($q);
+            Images::setPrimary((string) ($b['kind'] ?? ''), (string) ($b['target'] ?? ''), isset($b['image']) ? (string) $b['image'] : null);
+            return ['saved' => true];
+        });
+        $r('/limits', 'GET', static fn(WP_REST_Request $q): array => Images::limitStatus((string) $q->get_param('kind'), (string) $q->get_param('target'), (string) $q->get_param('event')));
+        $r("/images/{$U}", 'GET', static fn(WP_REST_Request $q): array => Images::get((string) $q['uid']));
+        $r("/images/{$U}", 'PUT', static fn(WP_REST_Request $q): array => Images::update((string) $q['uid'], self::body($q)));
+        $r("/images/{$U}", 'DELETE', static function (WP_REST_Request $q): array {
+            Images::trash((string) $q['uid']);
+            return ['trashed' => true];
+        });
+        $r("/images/{$U}/restore", 'POST', static function (WP_REST_Request $q): array {
+            Images::restore((string) $q['uid']);
+            return Images::get((string) $q['uid']);
+        });
+
+        // ---- Arkivlinks
+        $r('/archive-links', 'GET', static fn(WP_REST_Request $q): array => ArchiveLinks::list($q->get_query_params()));
+        $r('/archive-links', 'POST', static function (WP_REST_Request $q): WP_REST_Response {
+            $res = ArchiveLinks::create(self::body($q));
+            return new WP_REST_Response(ArchiveLinks::get($res['uid']) + ['existing' => $res['existing']], $res['existing'] ? 200 : 201);
+        });
+        $r('/archive-links/check', 'GET', static fn(WP_REST_Request $q): array => ['link' => ArchiveLinks::findByUrl((string) $q->get_param('url'))]);
+        $r('/archive-links/order', 'POST', static function (WP_REST_Request $q): array {
+            $b = self::body($q);
+            ArchiveLinks::order((string) ($b['type'] ?? ''), (string) ($b['target'] ?? ''), (array) ($b['links'] ?? []));
+            return ['saved' => true];
+        });
+        $r("/archive-links/{$U}", 'GET', static fn(WP_REST_Request $q): array => ArchiveLinks::get((string) $q['uid']));
+        $r("/archive-links/{$U}", 'PUT', static function (WP_REST_Request $q): array {
+            ArchiveLinks::update((string) $q['uid'], self::body($q));
+            return ArchiveLinks::get((string) $q['uid']);
+        });
+        $r("/archive-links/{$U}", 'DELETE', static function (WP_REST_Request $q): array {
+            ArchiveLinks::delete((string) $q['uid']);
+            return ['deleted' => true];
+        });
+        $r("/archive-links/{$U}/targets", 'POST', static function (WP_REST_Request $q): array {
+            $b = self::body($q);
+            ArchiveLinks::attach((string) $q['uid'], (string) ($b['type'] ?? ''), (string) ($b['target'] ?? ''));
+            return ArchiveLinks::get((string) $q['uid']);
+        });
+        $r("/archive-links/{$U}/targets/(?P<type>person|band|organization|event|photoshoot)/(?P<target>[0-9A-HJKMNP-TV-Z]{26})", 'DELETE', static function (WP_REST_Request $q): array {
+            ArchiveLinks::detach((string) $q['uid'], (string) $q['type'], (string) $q['target']);
+            return ArchiveLinks::get((string) $q['uid']);
+        });
+
         $r('/lookup', 'GET', static fn(WP_REST_Request $q): array => Lookup::find((string) $q->get_param('type'), (string) $q->get_param('q'), max(1, min(20, (int) ($q->get_param('limit') ?: 8)))));
         $r('/search', 'GET', static fn(WP_REST_Request $q): array => Lookup::everything((string) $q->get_param('q')));
     }

@@ -82,6 +82,7 @@ final class Participation
                 'band' => ['uid' => $b['uid'], 'name' => $b['name'], 'visibility' => $b['bvis'], 'deleted' => $b['deleted_at'] !== null],
                 'visibility' => $b['visibility'], 'effective' => self::effective($evVis, $b['visibility'], $b['bvis']),
                 'image_limit' => self::limit($b), 'images' => (int) $b['images'],
+                'limit' => Limits::status('band', (int) $b['bid'], $eventId),
                 'members' => array_values($members),
             ];
         }
@@ -96,6 +97,7 @@ final class Participation
                 'person' => ['uid' => $p['uid'], 'name' => $p['display_name'], 'status' => $p['status_cached'], 'visibility' => $p['pvis'], 'deleted' => $p['deleted_at'] !== null],
                 'participation' => $p['participation'], 'visibility' => $p['visibility'], 'effective' => self::effective($evVis, $p['visibility'], $p['pvis']),
                 'image_limit' => self::limit($p), 'images' => (int) $p['images'], 'notes' => $p['notes'],
+                'limit' => Limits::status('person', (int) $p['pid'], $eventId),
             ], $persons),
             'bands' => $outBands,
             'organizations' => array_map(static fn(array $o): array => [

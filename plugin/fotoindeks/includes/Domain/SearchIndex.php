@@ -141,7 +141,7 @@ final class SearchIndex
     }
 
     /** @param list<string|null> $names @param list<string|null> $aliases @param list<string|null> $context */
-    private static function insert(string $type, int $id, array $names, array $aliases, array $context): void
+    public static function insert(string $type, int $id, array $names, array $aliases, array $context): void
     {
         global $wpdb;
         $wpdb->insert(Db::t('search_index'), [

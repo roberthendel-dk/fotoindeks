@@ -110,6 +110,7 @@ final class Organizations
             'notes_internal' => $o['notes_internal'], 'visibility' => $o['visibility'], 'basic_only' => (bool) (int) $o['basic_only'],
             'members' => Memberships::forGroup('organization', $id),
             'events' => Participation::eventsForOrganization($id),
+            'archive_links' => ArchiveLinks::forTarget('organization', $id),
             'deleted' => $o['deleted_at'] !== null, 'created_at' => $o['created_at'], 'updated_at' => $o['updated_at'],
         ];
     }

@@ -8,7 +8,10 @@ use Fotoindeks\Database\Migrator;
 use Fotoindeks\Database\Seeder;
 use Fotoindeks\Rest\Routes;
 use Fotoindeks\Security\Capabilities;
+use Fotoindeks\Security\Lockdown;
 use Fotoindeks\Security\LoginLimiter;
+use Fotoindeks\Media\ImageEndpoint;
+use Fotoindeks\Media\Storage;
 
 /**
  * Samler pluginets hooks. Al forretningslogik ligger i Domain\*, al adgang i Security\*.
@@ -28,7 +31,10 @@ final class Plugin
         Seeder::run();
         Capabilities::install();
         AppShell::addRewriteRules();
+        ImageEndpoint::addRewriteRules();
+        Storage::dir();
         flush_rewrite_rules();
+        update_option('fotoindeks_rewrite_version', ImageEndpoint::RULES_VERSION, true);
     }
 
     public static function deactivate(): void
@@ -46,7 +52,17 @@ final class Plugin
         }
 
         (new LoginLimiter())->register();
+        (new Lockdown())->register();
         (new AppShell())->register();
+        (new ImageEndpoint())->register();
+        // Nye adresser (fx /fi-billede/) efter en opdatering: skyl reglerne én gang.
+        if ((int) get_option('fotoindeks_rewrite_version') !== ImageEndpoint::RULES_VERSION) {
+            add_action('init', static function (): void {
+                Storage::dir();
+                flush_rewrite_rules();
+                update_option('fotoindeks_rewrite_version', ImageEndpoint::RULES_VERSION, true);
+            }, 99);
+        }
         add_action('rest_api_init', [Routes::class, 'register']);
     }
 }

@@ -86,7 +86,8 @@ final class Persons
 
         $sort = isset(self::SORTS[$f['sort'] ?? '']) ? (string) $f['sort'] : ($matches !== null ? 'relevans' : 'navn');
         $desc = strtolower((string) ($f['order'] ?? '')) === 'desc';
-        $cols = 'p.id, p.uid, p.display_name, p.artist_name, p.profession, p.sort_name, p.sort_letter, p.status_cached, p.status_override, p.last_photo_date, p.event_count, p.image_count, p.visibility';
+        $cols = 'p.id, p.uid, p.display_name, p.artist_name, p.profession, p.sort_name, p.sort_letter, p.status_cached, p.status_override, p.last_photo_date, p.event_count, p.image_count, p.visibility,
+                 (SELECT i.uid FROM ' . Db::t('images') . ' i WHERE i.id = p.primary_image_id AND i.deleted_at IS NULL) AS primary_uid';
 
         if ($sort === 'relevans') {
             // Søgning: højst 500 kandidater sorteres efter relevans i PHP.
@@ -123,6 +124,7 @@ final class Persons
                 'visibility' => $r['visibility'],
                 'letter' => $r['sort_letter'],
                 'categories' => $cats[(int) $r['id']] ?? [],
+                'primary_image' => $r['primary_uid'] ? wp_make_link_relative(\Fotoindeks\Media\ImageEndpoint::url((string) $r['primary_uid'], 'lille')) : null,
             ];
             if ($matches !== null) {
                 $item['match'] = self::explain((int) $r['id'], $matches[(int) $r['id']]['field'] ?? '', $q);
@@ -254,6 +256,9 @@ final class Persons
             'bands' => Memberships::forPerson('band', $id),
             'organizations' => Memberships::forPerson('organization', $id),
             'events' => Participation::eventsForPerson($id),
+            'images' => Images::forTarget('person', $id),
+            'archive_links' => ArchiveLinks::forTarget('person', $id),
+            'image_limit' => ['mode' => $p['image_limit_mode'], 'value' => $p['image_limit'] === null ? null : (int) $p['image_limit']],
             'deleted' => $p['deleted_at'] !== null,
             'created_at' => $p['created_at'],
             'updated_at' => $p['updated_at'],
@@ -421,6 +426,13 @@ final class Persons
         }
         if (array_key_exists('basic_only', $d)) {
             $row['basic_only'] = $d['basic_only'] ? 1 : 0;
+        }
+        if (array_key_exists('image_limit_mode', $d)) {
+            $lim = new \Fotoindeks\Support\Input($d);
+            $row += $lim->imageLimit();
+            foreach ($lim->errors as $k => $v) {
+                $errors[$k] = $v;
+            }
         }
         if (array_key_exists('visibility', $d)) {
             if (!in_array($d['visibility'], self::VISIBILITY, true)) {
