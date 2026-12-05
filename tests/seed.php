@@ -178,3 +178,16 @@ if ((int) $wpdb->get_var('SELECT COUNT(*) FROM ' . $wpdb->prefix . 'fi_images') 
     ArchiveLinks::create(['url' => 'https://fotograf-eksempel.dk/musik', 'title' => 'Portfolio: Musik', 'link_type' => 'galleri', 'visibility' => 'offentlig']);
     echo "Fiktive billeder og arkivlinks oprettet\n";
 }
+
+// ------------------------------------------------------------ Fase 5: preview (fiktive indstillinger til udvikling og test)
+if (!\Fotoindeks\Access\Access::hasPassword()) {
+    \Fotoindeks\Support\Settings::update([
+        'public_part_enabled' => true,
+        'contact' => ['name' => 'Robert Hendel', 'email' => 'kontakt@eksempel.dk', 'phone' => '+45 12 34 56 78', 'web' => 'https://fotograf-eksempel.dk', 'visibility' => 'offentlig'],
+        'preview_intro' => 'Et udvalg af de musikere, sportsfolk, politikere og kulturpersoner, der er fotograferet siden 2011.',
+    ]);
+    // Kun til udvikling – aldrig en rigtig adgangskode.
+    \Fotoindeks\Access\Access::setPassword('udvikling-preview-123');
+    \Fotoindeks\Access\Access::createInvitation(['label' => 'Billedredaktion, Dagbladet Syd (fiktiv)', 'email' => 'redaktion@eksempel.dk', 'expires' => gmdate('Y-m-d', time() + 60 * DAY_IN_SECONDS)]);
+    echo "Preview: offentlig del slået til, fælles adgangskode og én invitation oprettet\n";
+}

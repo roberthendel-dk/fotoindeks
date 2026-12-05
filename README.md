@@ -4,7 +4,7 @@ Et søgbart indeks over personer, bands, organisationer og begivenheder, som en 
 
 > Har jeg fotograferet denne person, hvornår har jeg gjort det, og hvor finder jeg billederne?
 
-**Status:** Fase 4 (billeder og links) er færdig og afventer godkendelse. Se [statusrapporten](docs/fase4-status.md) og [LAESMIG for pluginet](plugin/fotoindeks/LAESMIG.md). Fase 1: [`docs/fase1/`](docs/fase1/README.md).
+**Status:** Fase 5 (preview og tema) er færdig og afventer godkendelse. Se [statusrapporten](docs/fase5-status.md) og [LAESMIG for pluginet](plugin/fotoindeks/LAESMIG.md). Fase 1: [`docs/fase1/`](docs/fase1/README.md).
 
 ## Struktur
 
@@ -18,4 +18,4 @@ admin-app/                  Admin-appen i TypeScript (bygges ind i pluginet)
 tests/unit, integration, e2e  Testsuiter
 ```
 
-Temaet (`theme/fotoindeks-tema/`) kommer i fase 5.
+`theme/fotoindeks-tema/` er preview-temaet (se dets LAESMIG).

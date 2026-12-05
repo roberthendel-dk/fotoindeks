@@ -158,6 +158,9 @@ check('gendannet billede tæller igen', $person($laura)['counts']['images'] === 
 // ------------------------------------------------------------ Status og tal pr. perspektiv
 $lp = $person($laura);
 check('markering på billede giver individuel status', $lp['status']['value'] === 'individuel');
+check('billede tæller ikke udefra, når deltagelsen i begivenheden er ikke-offentlig', $lp['perspectives']['pub']['images'] === 0, wp_json_encode($lp['perspectives']));
+rest('POST', '/events/' . $E . '/persons', ['person' => $laura, 'visibility' => 'offentlig']);
+$lp = $person($laura);
 check('offentligt billede ved offentlig begivenhed tæller udefra', $lp['perspectives']['pub']['images'] === 1, wp_json_encode($lp['perspectives']));
 rest('PUT', '/events/' . $E, ['visibility' => 'ikke_offentlig']);
 $lp = $person($laura);

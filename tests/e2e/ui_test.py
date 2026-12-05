@@ -4,12 +4,14 @@ Kør: BASE=http://localhost:8890 python3 -I tests/e2e/ui_test.py
 Gemmer skærmbilleder i /tmp/ui og fejler ved konsolfejl.
 """
 import os
+import re
 import sys
 from playwright.sync_api import sync_playwright, expect
 
 BASE = os.environ.get("BASE", "http://localhost:8890")
 USER = os.environ.get("WP_USER", "admin")
 PASS = os.environ.get("WP_PASS", "udvikling-admin-123")
+STATE = {}
 OUT = "/tmp/ui"
 os.makedirs(OUT, exist_ok=True)
 
@@ -492,6 +494,123 @@ with sync_playwright() as p:
         assert r2.status == 200 and "private" in r2.headers.get("cache-control", ""), f"admin fik {r2.status}"
 
     step("billede fra ikke-offentlig begivenhed: 404 for anonyme, privat for administrator", image_endpoint_protected)
+
+    # ---------------------------------------------------------------- Fase 5: preview og adgang
+    def access_screen():
+        page.goto(BASE + "/admin/adgang")
+        expect(page.locator("h1")).to_have_text("Brugere og adgang")
+        expect(page.locator("#acc-inv")).to_contain_text("Dagbladet Syd")
+        page.click("#acc-new")
+        page.fill("dialog [name='label']", "Testredaktionen (fiktiv)")
+        page.locator("dialog button[type=submit]").click()
+        expect(page.locator("dialog .d-h")).to_have_text("Kopiér linket nu")
+        url = page.locator("#ni-url").input_value()
+        assert "/adgang/" in url and len(url.rsplit("/adgang/", 1)[1].strip("/")) == 43, url
+        page.screenshot(path=f"{OUT}/18-adgang-invitation.png")
+        page.locator("dialog [data-a='no']").click()
+        expect(page.locator("#acc-inv")).to_contain_text("Testredaktionen")
+        STATE["invite"] = url
+
+    step("adgang: ny invitation viser linket én gang", access_screen)
+
+    def invitation_works_and_revoke():
+        ctx = browser.new_context()
+        g = ctx.new_page()
+        g.goto(STATE["invite"])
+        expect(g.locator("header.top")).to_contain_text("Log ud")
+        g.goto(BASE + "/begivenhed/kystfestival-2024/")
+        expect(g.locator("h1")).to_contain_text("Kystfestival 2024")
+        expect(g.locator(".gk").first).to_be_visible()
+        row = page.locator("#acc-inv tr", has_text="Testredaktionen")
+        row.locator("[data-inv='revoke']").click()
+        page.locator("dialog [data-a='yes']").click()
+        expect(page.locator(".toast")).to_contain_text("tilbagekaldt")
+        g.goto(BASE + "/begivenhed/kystfestival-2024/")
+        expect(g).to_have_url(re.compile(r"/login/"))
+        ctx.close()
+
+    step("invitationslink giver adgang; tilbagekaldelse lukker den med det samme", invitation_works_and_revoke)
+
+    def settings_save():
+        page.reload()
+        page.locator("[data-seg='public_indexing'][data-v='0']").click()
+        page.fill("[name='preview_intro']", "Fiktivt arkiv til test.")
+        page.click("#acc-form button[type=submit]")
+        expect(page.locator(".toast")).to_contain_text("gemt")
+        page.screenshot(path=f"{OUT}/19-adgang.png", full_page=True)
+
+    step("adgang: indstillinger gemmes", settings_save)
+
+    def theme_public():
+        ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+        t = ctx.new_page()
+        msgs = []
+        t.on("console", lambda m: msgs.append(m.text) if m.type == "error" else None)
+        t.goto(BASE + "/")
+        expect(t.locator("h1")).to_have_text("Personer i arkivet")
+        expect(t.locator(".rows")).to_contain_text("Ida Marstrand")
+        expect(t.locator(".hero p")).to_contain_text("Fiktivt arkiv til test.")
+        t.click("a:has-text('Galleri')")
+        expect(t.locator(".gallery .card").first).to_be_visible()
+        t.goto(BASE + "/person/ida-marstrand/")
+        expect(t.locator("h1")).to_have_text("Ida Marstrand")
+        body = t.content()
+        assert "Lukket pressemøde" not in body and "Rådhuset" not in body, "ikke-offentlig begivenhed lækker"
+        robots = t.locator("meta[name=robots]").get_attribute("content")
+        assert robots.startswith("noindex"), robots  # indeksering er netop slået fra
+        t.screenshot(path=f"{OUT}/20-tema-person.png", full_page=True)
+        assert msgs == [], msgs  # fx CSP-blokeringer ville stå her
+        t.goto(BASE + "/begivenhed/lukket-pressemode-radhuset/")
+        assert t.locator("h1").inner_text() == "Siden findes ikke"
+        STATE["theme_ctx"] = ctx
+        STATE["theme"] = t
+
+    step("tema, offentlig: arkiv, galleri og profil uden det ikke-offentlige; ingen CSP-fejl", theme_public)
+
+    def theme_login_gk():
+        t = STATE["theme"]
+        t.goto(BASE + "/begivenhed/kystfestival-2024/")
+        expect(t).to_have_url(re.compile(r"/login/"))
+        t.fill("#adgangskode", "forkert")
+        t.click("form.form button[type=submit]")
+        expect(t.locator(".error")).to_contain_text("Forkert adgangskode")
+        t.fill("#adgangskode", "udvikling-preview-123")
+        t.click("form.form button[type=submit]")
+        expect(t).to_have_url(re.compile(r"/begivenhed/kystfestival-2024/"))
+        expect(t.locator(".gk").first).to_have_text("Kun godkendte")
+        t.goto(BASE + "/")
+        t.screenshot(path=f"{OUT}/21-tema-godkendt.png", full_page=False)
+        t.click("text=Log ud")
+        t.goto(BASE + "/begivenhed/kystfestival-2024/")
+        expect(t).to_have_url(re.compile(r"/login/"))
+
+    step("tema: login sender tilbage til siden; mærkat for godkendte; log ud", theme_login_gk)
+
+    def theme_dark_mobile():
+        t = STATE["theme"]
+        t.goto(BASE + "/person/ida-marstrand/")
+        t.click("[data-theme-toggle]")
+        assert t.evaluate("document.documentElement.getAttribute('data-theme')") == "dark"
+        t.set_viewport_size({"width": 390, "height": 844})
+        t.reload()
+        assert t.evaluate("document.documentElement.getAttribute('data-theme')") == "dark", "valget huskes"
+        t.screenshot(path=f"{OUT}/22-tema-mobil-moerk.png", full_page=True)
+        STATE["theme_ctx"].close()
+
+    step("tema: mørk tilstand huskes; mobil", theme_dark_mobile)
+
+    def admin_preview_bar():
+        page.goto(BASE + "/person/ida-marstrand/")
+        expect(page.locator(".adminbar")).to_contain_text("Administrator-visning")
+        page.locator(".adminbar summary").click()
+        expect(page.locator(".hidden-list")).to_contain_text("Begivenheden er ikke-offentlig")
+        page.select_option("#fi-som", "pub")
+        expect(page.locator("#fi-som")).to_have_value("pub")
+        page.screenshot(path=f"{OUT}/23-vis-som.png")
+        page.select_option("#fi-som", "gk")
+        expect(page.locator("#fi-som")).to_have_value("gk")
+
+    step("Vis som preview: perspektiv skiftes, skjulte vises med årsag", admin_preview_bar)
 
     def mobile():
         m = ctx.new_page()

@@ -224,6 +224,9 @@ require __DIR__ . '/relations.php';
 // ------------------------------------------------------------ Fase 4: billeder og links
 require __DIR__ . '/images.php';
 
+// ------------------------------------------------------------ Fase 5: preview (kontrakttests over HTTP)
+require __DIR__ . '/preview.php';
+
 wp_set_current_user(0);
 for ($i = 0; $i < 5; $i++) {
     wp_authenticate('fotograf', 'forkert-kode');

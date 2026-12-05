@@ -1,10 +1,10 @@
-# Fotoindeks – plugin (version 0.4.0, fase 4)
+# Fotoindeks – plugin (version 0.5.0, fase 5)
 
 Fotoindeks er et søgbart register over de personer, bands, organisationer og begivenheder, som en fotograf har fotograferet. Denne version indeholder **grundsystemet** (database, roller og adgang, personregistret, kategorier, dubletkontrol, søgning og administrationen på `/admin`) og **relationerne**: bands og medlemskaber med perioder, organisationer, begivenheder, serier, steder, fotograferinger, deltagelse, fotograferingsstatus og "Registrér koncert" – og **billeder og links**: beskyttet upload, billed-endpointet `/fi-billede/`, markeringer, billedgrænsen i lag, rækkefølge, primære billeder og arkivlinks.
 
 ## Installation
 
-1. Upload `fotoindeks-0.4.0.zip` under **Plugins → Tilføj nyt → Upload plugin** og aktivér.
+1. Upload `fotoindeks-0.5.0.zip` under **Plugins → Tilføj nyt → Upload plugin** og aktivér.
 2. Gå til **Indstillinger → Permalinks**, og tryk **Gem** én gang. Det sikrer, at adresserne `/admin` og `/fi-billede/` virker. Aktiveringen og opdateringer gør det normalt selv.
    Billeder lægges i `wp-content/uploads/fotoindeks/`, som lukkes med en `.htaccess` (Apache, som Simply.com bruger). **Kør efter installation:** åbn adressen på en af filerne i mappen direkte i browseren – den skal give "Forbidden". Svarer den med billedet, er `.htaccess` ikke slået til.
 3. Åbn `https://ditdomæne.dk/admin`. Er du ikke logget ind, sendes du til WordPress-login og derefter tilbage til Fotoindeks.
@@ -39,6 +39,10 @@ Ved aktivering oprettes:
 | Markeringer og genbrug | Ét billede kan markeres med mange personer og bands uden ny upload. **Genbrug billede fra begivenheden** tilføjer profilen til et billede, der allerede er uploadet. Mærkaterne viser hver persons/bands antal ved begivenheden, fx "Jonas 5/5", og hvem der er over grænsen. **Gem billeder** gemmer alt samlet – fejler én regel, gemmes ingen af markeringerne. |
 | Rækkefølge og primært billede | Træk billederne, eller brug ← →. Profilen viser de første 5 pr. begivenhed (indstilling), resten under "Vis alle". ★ vælger det primære billede (gul ramme), som også vises i lister og profilhovedet. |
 | Arkivlinks | **Arkivlinks** i menuen, eller **+ Link** på en profil. Indsæt adressen på et Jottacloud-album, en mappe eller et galleri. Samme adresse gemmes kun én gang – findes den, genbruges linket. Ret adressen ét sted, så slår det igennem på alle profiler. Et link kan først slettes, når det ikke bruges nogen steder. Fotoindeks henter aldrig noget fra linket. |
+| Preview (temaet) | Installér og aktivér temaet **Fotoindeks-tema** (`fotoindeks-tema-0.5.0.zip`, se temaets LAESMIG). Forsiden viser arkivet som liste eller galleri; desuden bands, begivenheder, profiler, søgning, kontakt og login. Alt filtreres efter den besøgendes perspektiv. |
+| Brugere og adgang | Menupunktet **Brugere og adgang**: offentlig del til/fra (standard fra = hele siden bag login), adgangsmåder (fælles adgangskode, invitationer, rollen Preview), loginvarighed (standard 30 dage), indeksering, kontaktoplysninger med egen synlighed og introtekst. **Skift fælles adgangskode** logger alle ud, der brugte den gamle. **Log alle ud** lukker alle preview-sessioner. |
+| Invitationer | **+ Ny invitation** med modtager, udløb og evt. maks. antal besøg. Linket vises kun én gang – kopiér det, eller send det som mail (`wp_mail`; SMTP opsættes i `wp-config.php`/hos Simply.com). **Tilbagekald** lukker linket og modtagerens session med det samme. **Forny** genåbner samme link med ny udløbsdato. |
+| Vis som preview | **Vis som offentlig/godkendt** på adgangsskærmen og **Se i preview** på profilerne åbner temaet. Administratorer ser en bjælke øverst, hvor perspektivet kan skiftes (også til en bestemt invitation), og **Vis skjulte** viser, hvad der er skjult på siden og hvorfor. |
 | Synlighed på relationer | Hver deltagelse og hvert medlemskab har sin egen synlighed, og nye er *ikke-offentlige*. Udadtil gælder den strengeste af begivenheden, relationen og profilen ("Gælder: ikke-offentlig"). **Alle relationer → Anvend** sætter samme synlighed på alle deltagelser og fotograferinger i begivenheden. |
 
 ## Udvikling
@@ -93,44 +97,33 @@ Forslagene i `docs/fase1/01-uklarheder.md` er brugt, hvor de berører fase 2:
 - Global søgning på tværs af typer findes i API'et (`/search`), men har endnu ingen egen skærm.
 - Personer i papirkurven slettes ikke permanent automatisk. Permanent sletning og en egentlig papirkurv-side kommer i fase 6.
 
-## Testrapport (5. december 2026, fase 4)
+## Testrapport (5. december 2026, fase 5)
 
 | Suite | Resultat | Miljø |
 |---|---|---|
-| Enhedstests (`tests/unit/run.php`) | **35 bestået**, 0 fejlet | PHP 8.3 |
-| Integrationstests (`tests/integration/run.sh`) | **228 bestået**, 0 fejlet (157 fra fase 2–3 + 71 nye i `images.php`) | WordPress 7.3-alpha, PHP 8.3, SQLite-oversætter, GD |
-| Browsertest (`tests/e2e/run.sh`) | **38 bestået**, 0 fejlet (kørt 3 gange i træk på frisk database) | Chrome via Playwright, 1440×900 og 390×844 |
-| HTTP mod udviklingsserveren | Bestået (indgår i integrationstestene) | PHP's indbyggede server med en router, der efterligner Apaches `.htaccess` |
-| `php -l` og `tsc --strict` | Ingen fejl | |
+| Enhedstests | **35 bestået**, 0 fejlet | PHP 8.3 |
+| Integrationstests (`tests/integration/run.sh`) | **274 bestået**, 0 fejlet (229 fra fase 2–4 + 45 nye kontrakttests over HTTP i `preview.php`) | WordPress 7.3-alpha, PHP 8.3, SQLite-oversætter, udviklingsserver |
+| Browsertest (`tests/e2e/run.sh`) | **45 bestået**, 0 fejlet (kørt 3 gange i træk på frisk database) | Chrome via Playwright, desktop og 390×844 |
+| `php -l` (plugin og tema) og `tsc --strict` | Ingen fejl | |
 
-Nyt i fase 4:
-- **Lagring:** filerne ligger i den lukkede mappe med billedets id som navn; over 2560 px skaleres ned, og originalen gemmes ikke; GPS fjernes fra alle størrelser (også når der ikke skaleres); kun JPEG, PNG og WebP – GIF og en tekstfil forklædt som `.jpg` afvises.
-- **Endpointet:** offentligt billede → 200 med `Cache-Control: public` og ETag, 304 ved uændret; ikke-offentligt, i papirkurven, fra en ikke-offentlig begivenhed, eller når den offentlige del er slået fra → 404 (samme svar som et billede, der ikke findes); administrator → 200 med privat cache.
-- **Lukkede veje:** direkte fil-adresse → 403; `/wp-json/wp/v2/media` viser ingen Fotoindeks-billeder (heller ikke for administratorer), enkeltopslag og vedhæftningsside → 404; `/wp-json/wp/v2/users`, `?author=1` og feeds → 404.
-- **Billedgrænsen:** alle tilfælde fra `tests/fase1/billedgraense_spec.php` (standard, begivenhed, person ubegrænset, person ved begivenhed, grænse 0, standard ubegrænset, sænket grænse) er nu tests mod den rigtige kode; det sjette billede afvises uden at efterlade fil eller række; flere fotograferinger omgår ikke grænsen; band og medlem tælles hver for sig; gendannelse fra papirkurven over grænsen afvises; samlet gem er alt eller intet.
-- **Arkivlinks:** normalisering, genbrug af samme adresse, udbyder genkendes, farlige adresser (`javascript:`, brugernavn i adressen m.fl.) afvises, kan ikke slettes i brug, effektiv synlighed følger profilen.
+Kontrakttestene (offentlig besøgende, godkendt bruger, invitation, administrator) beviser bl.a.:
+- **Ikke-offentlig begivenhed med offentlige deltagere, offentligt billede og offentligt link** kan hverken ses eller spores: ikke i profiler, tal, første/seneste år, status, søgning (navn, sted, gammelt navn), årsfilter og årsliste, sitemap, billedadresser (404), `/wp-json/wp/v2/search` eller som direkte URL (samme 404 som en ukendt adresse – også byte for byte).
+- Ingen interne noter, uid'er, private links, skjulte medlemmer eller ikke-offentlige billeder i nogen HTML-side eller API-svar; alle API-svar indeholder kun felter fra whitelisten (`Preview::ALLOWED_KEYS`).
+- Et offentligt medlem med ikke-offentligt medlemskab nævnes ikke på bandets side, og skjulte medlemmer tælles ikke.
+- "Vis kun basisoplysninger" giver kun navn, kategori, profession og land.
+- Side kun for godkendte → login; godkendte ser den med mærkat, `noindex` og privat cache; offentlige sider må indekseres og caches offentligt.
+- Session-cookie er HttpOnly og SameSite=Lax (Secure på https); kun hashen gemmes. Skift af adgangskode, tilbagekaldelse og udløb lukker adgang; maks. antal besøg overholdes; ukendt token giver samme neutrale svar.
+- 5 forkerte adgangskoder låser IP'en i 15 minutter – også for den rigtige adgangskode.
+- Offentlig del slået fra: forside → login, preview-API 401, billeder 404, intet sitemap, `robots.txt` lukker alt.
+- Godkendte og offentlige kan ikke kalde administrationens API (401).
 
-Acceptkriterier fra kravspecifikationens afsnit 50, der dækkes nu:
-- **1–10** ✔ (fase 2–3)
-- **11** Genbrug af et fælles Jottacloud-link ✔
-- **12** Fem individuelle billeder ✔ (upload, i stedet for billedlinks, jf. beslutningen om manuelle links)
-- **13** Afvisning af et sjette billede fra samme begivenhed ✔
-- **14** Ingen omgåelse af grænsen gennem flere fotograferinger ✔
-- **15** Fem bandbilleder og fem individuelle billeder pr. medlem ✔
-- **16** Samme billede på flere personprofiler ✔
-- **17** Fotografering uden billeder ✔
-- **18** Visning af et billede, hvis fil mangler ("Billedet mangler") ✔ – eksterne billedadresser bruges ikke
-- **19** Ændring af rækkefølgen ✔
-- **20** Valg af primært billede ✔
-- **26** Administratorlogin ✔
-- **29** Beskyttelse af private billeder ✔ (fil-URL, medie-API, vedhæftningssider)
-- **31** Beskyttelse mod uautoriserede API-kald ✔
-- **30** Private relationer: delvist – tallene udadtil er korrekte; preview kommer i fase 5.
+Acceptkriterier fra kravspecifikationens afsnit 50, der dækkes nu, ud over 1–20, 26, 29 og 31: **27** preview-login, **28** tilbagekaldelse af preview-adgang, **30** beskyttelse af private relationer, **32** søgning uden afsløring af private oplysninger og **33** responsivt layout (preview; testet i Chrome på desktop og 390 px) ✔. Tilbage til fase 6–7: 21–25 og 34. Se `docs/fase5-status.md`.
 
-**Ikke testet:** rigtig MySQL 8 (herunder låsningen), Apache på Simply.com, Imagick (kun GD var installeret), Safari/Firefox og rigtige mobiltelefoner.
+**Ikke testet:** rigtig MySQL 8 og Apache på Simply.com (herunder `.htaccess` og https/Secure-cookie), afsendelse af mail (kræver SMTP), Safari/Firefox og rigtige mobiltelefoner.
 
 ## Changelog
 
+- **0.5.0** (fase 5): preview-API med whitelist-serializere (fotoindeks/v1/preview), preview-sider og adgangskontrol, fælles adgangskode, invitationer og sessioner, "Vis som preview" med skjulte poster og årsag, sitemap og robots.txt, skærmen Brugere og adgang, og temaet fotoindeks-tema. Billeder tæller udadtil kun, når også deltagelsen er synlig.
 - **0.4.0** (fase 4): beskyttet billedlagring og `/fi-billede/`, metadata fjernes, billedgrænse i lag med låsning, markeringer, genbrug, rækkefølge, primære billeder, billedhåndtering i admin, arkivlinks (gemt én gang), trin 3–4 i Registrér koncert, lukning af medie-API, brugerliste, forfattersider og feeds.
 - **0.3.0** (fase 3): bands, organisationer, medlemskaber med perioder, begivenheder, serier, steder, deltagelse, fotograferinger, status og tal pr. perspektiv, Registrér koncert, opslag og global søge-API. Migration 0003. Indlejrede transaktioner deltager nu i den ydre transaktion (rettelse: "Indsæt liste" var ikke "alt eller intet" på MySQL).
 - **0.2.0** (fase 2): grundsystem, personregister, kategorier, søgning og administration på `/admin`.
