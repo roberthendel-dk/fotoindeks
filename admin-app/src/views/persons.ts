@@ -335,7 +335,7 @@ function renderView(p: Person): void {
           ${visBadge(p.visibility)}${p.basic_only ? '<span class="badge">kun basisoplysninger</span>' : ''}
         </div>
       </div>
-      <div style="display:flex;gap:6px">${p.deleted ? '' : `<button class="btn sm" type="button" id="d-edit" title="Redigér (E)">Redigér</button><button class="btn sm ghost" type="button" id="d-trash">Læg i papirkurv</button>`}</div>
+      <div style="display:flex;gap:6px">${p.deleted ? '' : `<a class="btn sm ghost" href="/person/${encodeURIComponent(p.slug)}/" target="_blank" rel="noopener">Se i preview</a><button class="btn sm" type="button" id="d-edit" title="Redigér (E)">Redigér</button><button class="btn sm ghost" type="button" id="d-trash">Læg i papirkurv</button>`}</div>
     </header>
     <nav class="tabs"><a class="on" aria-current="page">Overblik</a></nav>
     <div class="stats-strip">

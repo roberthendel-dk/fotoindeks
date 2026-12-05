@@ -4,7 +4,7 @@ import { $$, COMMON_COUNTRIES, countryName, esc, fmtSortDate, initials } from '.
 import { confirmDialog, statusDot, STATUS_LABEL, toast, visBadge } from '../ui.js';
 import { store } from '../main.js';
 import { categoryChecks, editMembership, endMembership, fmtPeriod, formDialog, limitInputs, limitLabel, membershipFields, pickEntity, readCategories, readLimit, readMembership, seg, segValue, splitList, val, checked, visCell } from '../rel.js';
-import { detailHead, dlRow, makeRegistry, repeater, stamp, std, textSection, type Ctx } from './registry.js';
+import { detailHead, previewLink, dlRow, makeRegistry, repeater, stamp, std, textSection, type Ctx } from './registry.js';
 import { openConcert } from './concert.js';
 import { avatar, bindProfileImages, profileImages } from './images.js';
 import { bindLinks, linksSection } from './links.js';
@@ -177,7 +177,7 @@ function renderBand(b: Band, box: HTMLElement, ctx: Ctx): void {
   const aka = b.aliases.map((a) => `${a.type === 'tidligere_navn' ? 'Tidligere navn' : 'Også'}: ${esc(a.alias)}`).join(' · ');
   const c = b.counts.admin;
   box.innerHTML = `
-    ${detailHead({ kicker: esc(b.categories.map((x) => x.name).join(', ') || 'Band'), name: b.name, aka, facts, avatar: avatar(b.images, initials(b.name)), actions: std(b, b.deleted ? '' : '<button class="btn sm primary" type="button" data-act="concert">Registrér koncert</button>') })}
+    ${detailHead({ kicker: esc(b.categories.map((x) => x.name).join(', ') || 'Band'), name: b.name, aka, facts, avatar: avatar(b.images, initials(b.name)), actions: std(b, b.deleted ? '' : previewLink('band', b.slug) + '<button class="btn sm primary" type="button" data-act="concert">Registrér koncert</button>') })}
     <div class="stats-strip">
       <div><b>${c.events}</b><span>Begivenheder</span></div><div><b>${c.images}</b><span>Bandbilleder</span></div>
       <div><b>${esc(fmtSortDate(c.first_photo))}</b><span>Første</span></div><div><b>${esc(fmtSortDate(c.last_photo))}</b><span>Seneste</span></div>

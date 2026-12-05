@@ -469,6 +469,11 @@ export function detailHead(opts: { kicker: string; name: string; aka?: string; f
   </header>`;
 }
 
+/** "Se i preview": åbner profilen i temaet (som godkendt bruger; skift perspektiv i bjælken dér). */
+export function previewLink(kind: 'person' | 'band' | 'begivenhed', slug: string): string {
+  return `<a class="btn sm ghost" href="/${kind}/${encodeURIComponent(slug)}/" target="_blank" rel="noopener">Se i preview</a>`;
+}
+
 export function std(d: { deleted: boolean }, extra = ''): string {
   return d.deleted ? '' : `${extra}<button class="btn sm" type="button" data-act="edit" title="Redigér (E)">Redigér</button><button class="btn sm ghost" type="button" data-act="trash">Læg i papirkurv</button>`;
 }

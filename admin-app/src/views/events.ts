@@ -4,7 +4,7 @@ import { $, $$, esc } from '../util.js';
 import { confirmDialog, statusDot, toast, VIS_LABEL, visBadge } from '../ui.js';
 import { navigate, store } from '../main.js';
 import { bindLimit, bindSeg, checked, dateInputs, fmtParts, formDialog, limitInputs, limitLabel, PART_OPTIONS, pickEntity, readDate, readLimit, seg, segValue, splitList, val, visCell, visSelect } from '../rel.js';
-import { detailHead, makeRegistry, stamp, std, textSection, type Ctx } from './registry.js';
+import { detailHead, previewLink, makeRegistry, stamp, std, textSection, type Ctx } from './registry.js';
 import { openConcert } from './concert.js';
 import { bindMissing, editImage, eventGallery, eventUpload, openImageManager } from './images.js';
 import { bindLinks, linksSection } from './links.js';
@@ -150,7 +150,7 @@ function renderEvent(e: EventDetail, box: HTMLElement, ctx: Ctx): void {
   const empty = e.persons.length + e.bands.length + e.organizations.length === 0;
 
   box.innerHTML = `
-    ${detailHead({ kicker, name: e.name, facts, actions: std(e, e.deleted ? '' : '<button class="btn sm" type="button" data-act="shoot">+ Fotografering</button><button class="btn sm" type="button" data-act="concert">Registrér koncert</button>') })}
+    ${detailHead({ kicker, name: e.name, facts, actions: std(e, e.deleted ? '' : previewLink('begivenhed', e.slug) + '<button class="btn sm" type="button" data-act="shoot">+ Fotografering</button><button class="btn sm" type="button" data-act="concert">Registrér koncert</button>') })}
     <div class="stats-strip" style="grid-template-columns:repeat(5,auto)">
       <div><b>${s.individuel}</b><span>Individuelt</span></div><div><b>${s.gruppe}</b><span>I gruppe</span></div><div><b>${s.relateret}</b><span>Ikke bekræftet</span></div>
       <div><b>${s.bands}</b><span>Bands</span></div><div><b>${s.images}</b><span>Billeder</span></div>
