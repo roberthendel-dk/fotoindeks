@@ -15,6 +15,13 @@ final class Lockdown
 {
     public function register(): void
     {
+        // XML-RPC bruges ikke: ingen metoder, ingen pingbacks og intet login ad den vej (omgår ellers loginbegrænsningen).
+        add_filter('xmlrpc_enabled', '__return_false');
+        add_filter('xmlrpc_methods', static fn(): array => []);
+        add_filter('wp_headers', static function (array $h): array {
+            unset($h['X-Pingback']);
+            return $h;
+        });
         // Medie-REST: ingen Fotoindeks-vedhæftninger i lister, og enkeltopslag giver 404.
         add_filter('rest_attachment_query', [$this, 'excludeFromQuery']);
         add_filter('rest_prepare_attachment', [$this, 'hideSingle'], 10, 2);

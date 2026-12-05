@@ -2,13 +2,12 @@
 /**
  * Plugin Name:       Fotoindeks
  * Description:       Søgbart register over personer, bands, organisationer og begivenheder, som fotografen har fotograferet.
- * Version:           0.6.1
+ * Version:           1.0.0
  * Requires at least: 6.8
  * Requires PHP:      8.2
  * Author:            Robert Hendel
  * License:           GPL-2.0-or-later
  * Text Domain:       fotoindeks
- * Domain Path:       /languages
  */
 
 declare(strict_types=1);
@@ -17,7 +16,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-const FOTOINDEKS_VERSION = '0.6.1';
+const FOTOINDEKS_VERSION = '1.0.0';
 const FOTOINDEKS_FILE    = __FILE__;
 define('FOTOINDEKS_DIR', plugin_dir_path(__FILE__));
 define('FOTOINDEKS_URL', plugin_dir_url(__FILE__));

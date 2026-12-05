@@ -301,6 +301,7 @@ final class Routes
             }
             return \Fotoindeks\Domain\Backup::restore((array) ($b['data'] ?? []));
         });
+        $r('/system', 'GET', static fn(): array => \Fotoindeks\Tools\SystemCheck::run());
         $r('/maintenance', 'GET', static fn(): array => ['last' => get_option('fotoindeks_last_maintenance', null), 'next' => wp_next_scheduled(\Fotoindeks\Tools\Maintenance::HOOK) ?: null]);
         $r('/maintenance', 'POST', static fn(): array => \Fotoindeks\Tools\Maintenance::run());
 

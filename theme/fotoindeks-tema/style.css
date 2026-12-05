@@ -2,7 +2,7 @@
 Theme Name: Fotoindeks-tema
 Theme URI: https://github.com/roberthendel-dk/fotoindeks
 Description: Den eksterne preview-visning af Fotoindeks: arkiv, galleri, profiler, kontakt og login. Kræver Fotoindeks-pluginet. Temaet læser aldrig databasen direkte.
-Version: 0.6.1
+Version: 1.0.0
 Requires at least: 6.8
 Requires PHP: 8.2
 Author: Robert Hendel
@@ -192,7 +192,9 @@ h1, h2 { margin: 0; }
 @media (max-width: 560px) {
   .top .in, .main, .foot .in, .adminbar .in { padding-left: 16px; padding-right: 16px; }
   .top .in { flex-wrap: wrap; gap: 8px; }
-  .top nav { margin-left: 0; gap: 12px; }
+  .top nav { margin-left: 0; gap: 4px 14px; }
+  .top nav a { display: inline-block; padding: 10px 2px; }
+  .letters a, .letters span { width: 32px; padding: 6px 0; }
   .toggle { margin-left: 0; }
   .shots { grid-template-columns: repeat(2, 1fr); }
 }

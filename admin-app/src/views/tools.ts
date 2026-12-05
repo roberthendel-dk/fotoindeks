@@ -7,7 +7,7 @@ import { navigate, store } from '../main.js';
 import { readSheet, type Sheet } from '../sheet.js';
 import type { Visibility } from '../api.js';
 
-const TABS: [string, string][] = [['import', 'Import'], ['eksport', 'Eksport og backup'], ['dubletter', 'Dubletter'], ['statistik', 'Statistik'], ['papirkurv', 'Papirkurv'], ['kvalitet', 'Datakvalitet']];
+const TABS: [string, string][] = [['import', 'Import'], ['eksport', 'Eksport og backup'], ['dubletter', 'Dubletter'], ['statistik', 'Statistik'], ['papirkurv', 'Papirkurv'], ['kvalitet', 'Datakvalitet'], ['system', 'Systemtjek']];
 const TYPE_LABEL: Record<string, string> = { persons: 'Personer', bands: 'Bands', organizations: 'Organisationer', events: 'Begivenheder', images: 'Billeder' };
 const DETAIL: Record<string, string> = { person: 'personer', band: 'bands', organization: 'organisationer', event: 'begivenheder', archive_link: 'arkivlinks', persons: 'personer', bands: 'bands', organizations: 'organisationer', events: 'begivenheder' };
 
@@ -18,7 +18,7 @@ export async function renderTools(target: HTMLElement, tab: string): Promise<voi
     <nav class="seg tool-tabs" aria-label="Værktøjer">${TABS.map(([k, l]) => `<a href="vaerktoejer/${k}" data-link="vaerktoejer/${k}" class="${k === active ? 'on' : ''}" ${k === active ? 'aria-current="page"' : ''}>${esc(l)}</a>`).join('')}</nav>
     <div class="tool-body"><p class="muted">Indlæser …</p></div></div></main>`;
   const body = $('.tool-body', target) as HTMLElement;
-  const fn = { import: importTab, eksport: exportTab, dubletter: duplicatesTab, statistik: statsTab, papirkurv: trashTab, kvalitet: qualityTab }[active as 'import'];
+  const fn = { import: importTab, eksport: exportTab, dubletter: duplicatesTab, statistik: statsTab, papirkurv: trashTab, kvalitet: qualityTab, system: systemTab }[active as 'import'];
   await fn(body);
 }
 
@@ -430,4 +430,18 @@ async function qualityTab(box: HTMLElement): Promise<void> {
       <div class="panel-b">${c.help ? `<p class="muted" style="margin-top:0">${esc(c.help)}</p>` : ''}
         ${c.kind === 'duplicates' ? `<a class="btn sm" href="vaerktoejer/dubletter" data-link="vaerktoejer/dubletter">Se dubletter</a>` : c.items.length ? `<div class="q-items">${c.items.map((i) => link(c, i)).join('')}${c.count > c.items.length ? `<span class="muted">og ${fmtNum(c.count - c.items.length)} til</span>` : ''}</div>` : '<span class="muted">Intet at rette.</span>'}
       </div></details>`).join('')}</div>`;
+}
+
+// ======================================================================== Systemtjek
+
+interface SysCheck { group: string; label: string; status: 'ok' | 'advarsel' | 'fejl' | 'info'; value: string; advice: string }
+
+async function systemTab(box: HTMLElement): Promise<void> {
+  const r = await api<{ checks: SysCheck[]; summary: Record<string, number>; checked_at: string }>('/system');
+  const groups = [...new Set(r.checks.map((c) => c.group))];
+  const badge = (s: SysCheck['status']) => `<span class="badge ${s === 'ok' ? 'ok' : s === 'fejl' ? 'err' : s === 'advarsel' ? 'warn' : ''}">${{ ok: 'OK', advarsel: 'Advarsel', fejl: 'Fejl', info: 'Info' }[s]}</span>`;
+  box.innerHTML = `<div class="trash-head"><p style="margin:0">${r.summary.fejl ? `<b class="err-t">${r.summary.fejl} fejl</b> skal rettes. ` : ''}${r.summary.advarsel ? `<b class="warn-t">${r.summary.advarsel} advarsler</b> bør ses efter. ` : ''}${!r.summary.fejl && !r.summary.advarsel ? '<b>Alt ser fint ud.</b> ' : ''}<span class="muted">Tjekket ${esc(fmtDateTime(r.checked_at))}. Kør tjekket efter installation og opdateringer på Simply.com.</span></p>
+    <button type="button" class="btn" data-a="recheck">Tjek igen</button></div>
+    ${groups.map((g) => `<section class="panel" style="margin-bottom:14px"><div class="panel-h"><h3>${esc(g)}</h3></div><table class="t sys-t"><tbody>${r.checks.filter((c) => c.group === g).map((c) => `<tr class="s-${c.status}"><td style="width:92px">${badge(c.status)}</td><td><b>${esc(c.label)}</b>${c.status === 'fejl' || c.status === 'advarsel' ? `<div class="muted">${esc(c.advice)}</div>` : ''}</td><td class="r num muted">${esc(c.value)}</td></tr>`).join('')}</tbody></table></section>`).join('')}`;
+  box.onclick = (e) => { if ((e.target as HTMLElement).closest('[data-a="recheck"]')) void systemTab(box); };
 }
