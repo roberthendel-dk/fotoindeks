@@ -6,6 +6,8 @@ import { navigate, store } from '../main.js';
 import { bindLimit, bindSeg, checked, dateInputs, fmtParts, formDialog, limitInputs, limitLabel, PART_OPTIONS, pickEntity, readDate, readLimit, seg, segValue, splitList, val, visCell, visSelect } from '../rel.js';
 import { detailHead, makeRegistry, stamp, std, textSection, type Ctx } from './registry.js';
 import { openConcert } from './concert.js';
+import { bindMissing, editImage, eventGallery, eventUpload, openImageManager } from './images.js';
+import { bindLinks, linksSection } from './links.js';
 
 function typeOptions(selected: number | null = null): string {
   return (store.meta?.event_types ?? []).map((t) => `<option value="${t.id}" ${t.id === selected ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
@@ -126,18 +128,17 @@ function renderEvent(e: EventDetail, box: HTMLElement, ctx: Ctx): void {
   for (const b of e.bands) for (const m of b.members) if (m.participation) inBand.add(m.uid);
   const personByUid = new Map(e.persons.map((p) => [p.person.uid, p]));
   const solo = e.persons.filter((p) => !inBand.has(p.person.uid));
-  const limitFor = (l: EventPerson['image_limit']) => (l.mode === 'arv' ? (e.image_limit.mode === 'arv' ? String(e.image_limit.default ?? 5) : limitLabel(e.image_limit)) : limitLabel(l));
 
   const personRow = (p: EventPerson, indent: boolean) => `<tr data-kind="person" data-uid="${esc(p.person.uid)}">
       <td style="white-space:nowrap;${indent ? 'padding-left:26px' : ''}"><a href="${esc(config.base + 'personer/' + p.person.uid)}" data-link="personer/${esc(p.person.uid)}">${indent ? '' : '<b>'}${esc(p.person.name)}${indent ? '' : '</b>'}</a> ${statusDot(p.person.status)}</td>
       <td>${seg('part-' + p.person.uid, PART_OPTIONS, p.participation)}</td>
-      <td class="r num"><button class="btn sm ghost" type="button" data-row="limit" title="Billedgrænse for ${esc(p.person.name)} ved denne begivenhed">${p.images} / ${esc(limitFor(p.image_limit))}${p.image_limit.mode !== 'arv' ? ' •' : ''}</button></td>
+      <td class="r num"><button class="btn sm ghost ${p.limit.over ? 'err' : ''}" type="button" data-row="images" title="Billeder af ${esc(p.person.name)} – grænse: ${esc(p.limit.label)}">${p.limit.count} / ${p.limit.limit === null ? '∞' : p.limit.limit}${p.limit.source === 'ved_begivenhed' ? ' •' : ''}</button></td>
       <td>${visSelect('vis', p.visibility, 'Synlighed for deltagelsen')} ${p.effective !== p.visibility ? `<div class="eff">Gælder: ${esc(VIS_LABEL[p.effective].toLowerCase())}</div>` : ''}</td>
       <td class="r"><button class="btn sm ghost" type="button" data-row="remove" aria-label="Fjern ${esc(p.person.name)}">✕</button></td></tr>`;
   const bandRow = (b: EventBand) => `<tr data-kind="band" data-uid="${esc(b.band.uid)}" class="band-row">
       <td><a href="${esc(config.base + 'bands/' + b.band.uid)}" data-link="bands/${esc(b.band.uid)}"><b>${esc(b.band.name)}</b></a> <span class="tag">band</span></td>
       <td><span class="muted">Bandet samlet</span> <button class="btn sm ghost" type="button" data-row="members">Medlemmer …</button></td>
-      <td class="r num"><button class="btn sm ghost" type="button" data-row="limit">${b.images} / ${esc(limitFor(b.image_limit))}${b.image_limit.mode !== 'arv' ? ' •' : ''}</button></td>
+      <td class="r num"><button class="btn sm ghost ${b.limit.over ? 'err' : ''}" type="button" data-row="images" title="Bandbilleder – grænse: ${esc(b.limit.label)}">${b.limit.count} / ${b.limit.limit === null ? '∞' : b.limit.limit}${b.limit.source === 'ved_begivenhed' ? ' •' : ''}</button></td>
       <td>${visSelect('vis', b.visibility, 'Synlighed for bandets deltagelse')} ${b.effective !== b.visibility ? `<div class="eff">Gælder: ${esc(VIS_LABEL[b.effective].toLowerCase())}</div>` : ''}</td>
       <td class="r"><button class="btn sm ghost" type="button" data-row="remove" aria-label="Fjern ${esc(b.band.name)}">✕</button></td></tr>
       ${b.members.filter((m) => m.participation).map((m) => personByUid.get(m.uid)).filter((p): p is EventPerson => !!p).map((p) => personRow(p, true)).join('')}`;
@@ -167,6 +168,11 @@ function renderEvent(e: EventDetail, box: HTMLElement, ctx: Ctx): void {
       <div class="section-h"><h2>Fotograferinger (${e.photoshoots.length})</h2></div>
       ${e.photoshoots.length === 0 ? '<p class="muted" style="margin:4px 0">Ingen underopdeling. Brug “+ Fotografering” til fx en bestemt scene eller en portrætsession under begivenheden.</p>' : e.photoshoots.map((p) => shootPanel(p)).join('')}
     </div>
+    <div class="section" id="ev-images">
+      <div class="section-h"><h2>Billeder (${e.images.length})</h2>${e.deleted ? '' : '<button class="btn sm" type="button" data-act="upload">+ Upload billeder</button>'}</div>
+      ${eventGallery(e)}
+    </div>
+    ${linksSection(e.archive_links, e.deleted)}
     ${e.series_events.length ? `<div class="section"><div class="section-h"><h2>Andre år i serien</h2></div><ul class="plain">${e.series_events.map((x) => `<li><a href="${esc(config.base + 'begivenheder/' + x.uid)}" data-link="begivenheder/${esc(x.uid)}">${esc(x.name)}</a> <span class="muted">· ${x.participants} deltagere</span> ${visBadge(x.visibility)}</li>`).join('')}</ul></div>` : ''}
     ${e.tags.length ? `<div class="section"><dl class="dl"><dt>Tags</dt><dd>${esc(e.tags.join(', '))}</dd></dl></div>` : ''}
     ${textSection('Beskrivelse', e.description_public, e.description_visible ? visBadge(e.visibility) : visBadge('ikke_offentlig'))}
@@ -203,12 +209,8 @@ function renderEvent(e: EventDetail, box: HTMLElement, ctx: Ctx): void {
         toast(`${name} er fjernet fra begivenheden`);
         await reload();
       }
-      if (b.dataset.row === 'limit') {
-        const cur = kind === 'person' ? personByUid.get(uid)?.image_limit : e.bands.find((x) => x.band.uid === uid)?.image_limit;
-        const ok = await formDialog(`Billedgrænse: ${name} ved ${e.name}`, limitInputs(cur, 'Gælder kun ved denne begivenhed. Arv betyder: profilens grænse, så begivenhedens, så standarden. At sænke grænsen sletter ingen billeder.'), 'Gem', async (form) => {
-          await api(`/events/${e.uid}/${path}`, { method: 'POST', body: { [kind]: uid, ...readLimit(form) } });
-        }, { onOpen: (form) => bindLimit(form) });
-        if (ok) { toast('Billedgrænsen er gemt'); await reload(); }
+      if (b.dataset.row === 'images' && kind !== 'organization') {
+        if (await openImageManager(kind, { uid, name }, { uid: e.uid, name: e.name })) { toast('Billederne er gemt'); await reload(); }
       }
       if (b.dataset.row === 'members') {
         const eb = e.bands.find((x) => x.band.uid === uid);
@@ -216,6 +218,14 @@ function renderEvent(e: EventDetail, box: HTMLElement, ctx: Ctx): void {
       }
     });
   });
+  const gal = $('#ev-images', box) as HTMLElement;
+  bindMissing(gal);
+  gal.addEventListener('click', (ev) => {
+    const g = (ev.target as HTMLElement).closest('[data-img]') as HTMLElement | null;
+    if (g) void ctx.guarded(async () => { if (await editImage(g.dataset.img!)) await reload(); });
+  });
+  $('[data-act="upload"]', box)?.addEventListener('click', () => void ctx.guarded(async () => { const n = await eventUpload(e); if (n) { toast(`${n} ${n === 1 ? 'billede' : 'billeder'} uploadet`); await reload(); } }));
+  bindLinks(box, 'event', e.uid, e.name, reload, ctx.guarded);
   $('[data-act="add"]', box)?.addEventListener('click', () => void ctx.guarded(async () => { if (await addParticipant(e)) await reload(); }));
   $('[data-act="all-vis"]', box)?.addEventListener('click', () => void ctx.guarded(async () => {
     const v = ($('#ev-all-vis', box) as HTMLSelectElement).value as Visibility;

@@ -83,6 +83,7 @@ export interface PersonListItem {
   letter: string;
   categories: { uid: string; name: string }[];
   match?: string;
+  primary_image?: string | null;
 }
 
 export interface PersonList {
@@ -119,6 +120,9 @@ export interface Person {
   basic_only: boolean;
   counts: { events: number; images: number; first_photo: string | null; last_photo: string | null };
   perspectives: { gk: Perspective; pub: Perspective };
+  images: TargetImages;
+  archive_links: ArchiveLink[];
+  image_limit: ImageLimit;
   bands: Membership[];
   organizations: Membership[];
   events: EventLink[];
@@ -146,6 +150,8 @@ export interface Meta {
   organization_types: { id: number; name: string }[];
   participation: Record<Participation, string>;
   shoot_types: Record<string, string>;
+  link_types: Record<string, string>;
+  providers: { id: number; name: string; is_default: boolean }[];
   settings: Record<string, unknown>;
 }
 
@@ -208,6 +214,7 @@ export interface Band {
   description_public: string | null; description_visible: boolean; notes_internal: string | null;
   image_limit: ImageLimit; visibility: Visibility; basic_only: boolean;
   members: Membership[]; events: EventLink[];
+  images: TargetImages; archive_links: ArchiveLink[];
   counts: { admin: Perspective; gk: Perspective; pub: Perspective };
   deleted: boolean; created_at: string; updated_at: string;
 }
@@ -221,7 +228,7 @@ export interface Organization {
   uid: string; slug: string; name: string; type: { id: number; name: string } | null; country: string | null; city: string | null;
   aliases: string[]; categories: { uid: string; name: string }[]; tags: string[];
   description_public: string | null; description_visible: boolean; notes_internal: string | null;
-  visibility: Visibility; basic_only: boolean; members: Membership[]; events: EventLink[];
+  visibility: Visibility; basic_only: boolean; members: Membership[]; events: EventLink[]; archive_links: ArchiveLink[];
   deleted: boolean; created_at: string; updated_at: string;
 }
 
@@ -233,9 +240,10 @@ export interface EventListItem {
 export interface EventPerson {
   person: { uid: string; name: string; status: StatusValue; visibility: Visibility; deleted: boolean };
   participation: Participation; visibility: Visibility; effective: Visibility; image_limit: ImageLimit; images: number; notes: string | null;
+  limit: LimitStatus;
 }
 export interface EventBand {
-  band: Ref; visibility: Visibility; effective: Visibility; image_limit: ImageLimit; images: number;
+  band: Ref; visibility: Visibility; effective: Visibility; image_limit: ImageLimit; images: number; limit: LimitStatus;
   members: { uid: string; name: string; role: string | null; is_current: boolean; participation: Participation | null }[];
 }
 export interface Photoshoot {
@@ -253,9 +261,73 @@ export interface EventDetail {
   image_limit: ImageLimit; visibility: Visibility;
   persons: EventPerson[]; bands: EventBand[]; organizations: { organization: Ref; visibility: Visibility; effective: Visibility }[];
   photoshoots: Photoshoot[];
+  images: Image[];
+  archive_links: ArchiveLink[];
   summary: { individuel: number; gruppe: number; relateret: number; bands: number; organizations: number; images: number };
   series_events: { uid: string; name: string; year: number | null; participants: number; visibility: Visibility }[];
   deleted: boolean; created_at: string; updated_at: string;
 }
 
-export interface LookupHit { uid: string; name: string; sub: string | null; type: 'person' | 'band' | 'organization' | 'event'; exact: boolean }
+export interface LookupHit { uid: string; name: string; sub: string | null; type: 'person' | 'band' | 'organization' | 'event' | 'archive_link'; exact: boolean }
+
+// ---- Fase 4: billeder og arkivlinks
+
+export interface LimitStatus {
+  limit: number | null; source: 'ved_begivenhed' | 'person' | 'band' | 'begivenhed' | 'standard'; label: string;
+  count: number; over: boolean; full: boolean;
+  levels: { level: string; mode: 'arv' | 'tal' | 'ubegraenset'; value: number | null }[];
+}
+
+export interface Image {
+  uid: string;
+  url: { lille: string; mellem: string; stor: string; fuld: string };
+  width: number; height: number; caption: string | null;
+  date: DateParts; sort_date: string | null; location: string | null; location_inherited: boolean;
+  event: { uid: string; name: string; visibility: Visibility } | null;
+  photoshoot: { uid: string; name: string } | null;
+  archive_link: { uid: string; title: string; url: string } | null;
+  persons: { uid: string; name: string }[]; bands: { uid: string; name: string }[]; tags: string[];
+  notes_internal: string | null; visibility: Visibility; effective: Visibility; deleted: boolean; created_at: string;
+}
+
+export interface ImageGroup {
+  event: { uid: string; name: string; sort_date: string | null; visibility: Visibility; date_label: string | null } | null;
+  limit: LimitStatus | null;
+  images: Image[];
+}
+
+export interface TargetImages { groups: ImageGroup[]; primary: string | null; shown_per_event: number }
+
+export interface ArchiveLink {
+  uid: string; title: string; url: string; host: string; provider: string | null; link_type: string;
+  date: DateParts; visibility: Visibility; effective?: Visibility; profiles?: number;
+}
+
+export interface ArchiveLinkDetail extends ArchiveLink {
+  name: string; provider_id: number | null; event: { uid: string; name: string } | null; notes_internal: string | null;
+  targets: { type: 'person' | 'band' | 'organization' | 'event' | 'photoshoot'; uid: string; name: string; visibility: Visibility; deleted: boolean; position: number }[];
+  images: number; deleted: boolean; created_at: string; updated_at: string;
+}
+
+/** Upload af én fil med fremdrift (fetch kan ikke vise fremdrift for upload). */
+export function uploadImage(file: File, data: Record<string, unknown>, onProgress?: (pct: number) => void): Promise<Image> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', config.restRoot.replace(/\/$/, '') + '/images');
+    xhr.setRequestHeader('X-WP-Nonce', config.nonce);
+    xhr.withCredentials = true;
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress?.(Math.round((e.loaded / e.total) * 100)); };
+    xhr.onerror = () => reject(new ApiError('Ingen forbindelse til serveren. Tjek netværket, og prøv igen.', 0));
+    xhr.onload = () => {
+      let body: { message?: string; data?: { fields?: Record<string, string> } } & Partial<Image> = {};
+      try { body = JSON.parse(xhr.responseText); } catch { /* tomt svar */ }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(body as Image);
+      else if (xhr.status === 413) reject(new ApiError('Filen er for stor til webhotellets uploadgrænse.', 413));
+      else reject(new ApiError(body.message ?? `Fejl ${xhr.status}`, xhr.status, body.data?.fields ?? {}));
+    };
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('data', JSON.stringify(data));
+    xhr.send(fd);
+  });
+}

@@ -6,6 +6,8 @@ import { store } from '../main.js';
 import { categoryChecks, editMembership, endMembership, fmtPeriod, formDialog, limitInputs, limitLabel, membershipFields, pickEntity, readCategories, readLimit, readMembership, seg, segValue, splitList, val, checked, visCell } from '../rel.js';
 import { detailHead, dlRow, makeRegistry, repeater, stamp, std, textSection, type Ctx } from './registry.js';
 import { openConcert } from './concert.js';
+import { avatar, bindProfileImages, profileImages } from './images.js';
+import { bindLinks, linksSection } from './links.js';
 
 const ALIAS_TYPES: [string, string][] = [['tidligere_navn', 'Tidligere navn'], ['stavemaade', 'Stavemåde'], ['andet', 'Andet']];
 
@@ -175,7 +177,7 @@ function renderBand(b: Band, box: HTMLElement, ctx: Ctx): void {
   const aka = b.aliases.map((a) => `${a.type === 'tidligere_navn' ? 'Tidligere navn' : 'Også'}: ${esc(a.alias)}`).join(' · ');
   const c = b.counts.admin;
   box.innerHTML = `
-    ${detailHead({ kicker: esc(b.categories.map((x) => x.name).join(', ') || 'Band'), name: b.name, aka, facts, initials: initials(b.name), actions: std(b, b.deleted ? '' : '<button class="btn sm primary" type="button" data-act="concert">Registrér koncert</button>') })}
+    ${detailHead({ kicker: esc(b.categories.map((x) => x.name).join(', ') || 'Band'), name: b.name, aka, facts, avatar: avatar(b.images, initials(b.name)), actions: std(b, b.deleted ? '' : '<button class="btn sm primary" type="button" data-act="concert">Registrér koncert</button>') })}
     <div class="stats-strip">
       <div><b>${c.events}</b><span>Begivenheder</span></div><div><b>${c.images}</b><span>Bandbilleder</span></div>
       <div><b>${esc(fmtSortDate(c.first_photo))}</b><span>Første</span></div><div><b>${esc(fmtSortDate(c.last_photo))}</b><span>Seneste</span></div>
@@ -194,11 +196,15 @@ function renderBand(b: Band, box: HTMLElement, ctx: Ctx): void {
           <td>${esc((e.individual_members ?? []).join(', ') || '—')}</td><td class="num">${esc(limitLabel(e.image_limit))}</td><td>${visCell(e.visibility, e.effective)}</td></tr>`).join('')}
       </tbody></table></div>`}
     </div>
+    ${profileImages(b.images, b.deleted)}
+    ${linksSection(b.archive_links, b.deleted)}
     ${b.tags.length ? `<div class="section"><dl class="dl">${dlRow('Tags', b.tags.join(', '))}</dl></div>` : ''}
     ${textSection('Beskrivelse', b.description_public, b.description_visible ? visBadge(b.visibility) : visBadge('ikke_offentlig'))}
     ${textSection('Interne noter', b.notes_internal, '<span class="muted" style="font-size:12px">Vises aldrig udadtil</span>')}
     ${stamp(b)}`;
   bindMembers(box.querySelector('#b-members') as HTMLElement, b.members, ctx, reload);
+  bindProfileImages(box, 'band', { uid: b.uid, name: b.name }, reload);
+  bindLinks(box, 'band', b.uid, b.name, reload, ctx.guarded);
   box.querySelector('[data-act="concert"]')?.addEventListener('click', () => void openConcert({ band: { uid: b.uid, name: b.name } }));
   box.querySelector('[data-act="add-existing"]')?.addEventListener('click', () => void ctx.guarded(async () => { if (await addMember('band', b.uid, b.name, false)) { toast('Medlemmet er tilføjet'); await reload(); } }));
   box.querySelector('[data-act="add-new"]')?.addEventListener('click', () => void ctx.guarded(async () => { if (await addMember('band', b.uid, b.name, true)) { toast('Personen er oprettet og tilføjet'); await reload(); } }));

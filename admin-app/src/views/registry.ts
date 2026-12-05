@@ -22,7 +22,7 @@ export interface Def<L extends { uid: string }, D extends { uid: string; name: s
   article: 'et' | 'en';
   def: string; // "bandet"
   searchPlaceholder: string;
-  nav: 'letters' | 'years';
+  nav: 'letters' | 'years' | 'none';
   /** Ekstra filtre: [url-nøgle, api-nøgle, html for <option>'er, første option-tekst]. */
   filters: () => [string, string, string, string][];
   sorts: [string, string][];
@@ -34,8 +34,14 @@ export interface Def<L extends { uid: string }, D extends { uid: string; name: s
   /** Hurtig oprettelse: HTML for felterne og hvad der sendes. Navnefeltet hedder altid "name". */
   quickFields: () => string;
   quickCollect: (form: HTMLFormElement) => Record<string, unknown>;
+  /** Feltet, der udløser dubletkontrollen (standard: name). */
+  dupField?: string;
   duplicates?: (name: string, except?: string) => Promise<{ uid: string; name: string; score: number; exact: boolean; date?: string | null }[]>;
   headerButtons?: () => string;
+  /** Kan rækkefølgen vendes? (standard: ja) */
+  orderToggle?: boolean;
+  /** Har typen en papirkurv? (standard: ja) */
+  trash?: boolean;
   onHeaderClick?: (action: string) => void;
 }
 
@@ -58,8 +64,8 @@ const states: Record<string, State> = {};
 export function makeRegistry<L extends { uid: string }, D extends { uid: string; name: string; deleted: boolean }>(def: Def<L, D>) {
   const K = def.key;
   const st: State = states[K] ??= { f: {}, loadedKey: '', items: [], total: 0, page: 1, facets: {}, selected: null, detail: null, mode: 'view', dirty: false, quick: false };
-  const navKey = def.nav === 'letters' ? 'bogstav' : 'aar';
-  const filterKeys = () => ['q', navKey, 'synlighed', 'sort', 'order', 'papirkurv', ...def.filters().map((f) => f[0])];
+  const navKey = def.nav === 'letters' ? 'bogstav' : def.nav === 'years' ? 'aar' : '';
+  const filterKeys = () => ['q', ...(navKey ? [navKey] : []), 'synlighed', 'sort', 'order', 'papirkurv', ...def.filters().map((f) => f[0])];
   const id = (s: string) => `${K}-${s}`;
   const el = (s: string) => document.getElementById(id(s)) as HTMLElement;
 
@@ -129,10 +135,10 @@ export function makeRegistry<L extends { uid: string }, D extends { uid: string;
         <div class="filters">${extra}
           <select data-f="synlighed" aria-label="Synlighed"><option value="">Al synlighed</option>${(Object.keys(VIS_LABEL) as Visibility[]).map((v) => `<option value="${v}">${esc(VIS_LABEL[v])}</option>`).join('')}</select>
           <select data-f="sort" aria-label="Sortering">${def.sorts.map(([k, l]) => `<option value="${k === def.defaultSort ? '' : esc(k)}">Sortér: ${esc(l.toLowerCase())}</option>`).join('')}</select>
-          <button class="btn sm ghost" type="button" id="${id('order')}" title="Vend rækkefølgen"></button>
-          <select data-f="papirkurv" aria-label="Flere filtre"><option value="">Aktive</option><option value="1">Papirkurven</option></select>
+          <button class="btn sm ghost" type="button" id="${id('order')}" title="Vend rækkefølgen" ${def.orderToggle === false ? 'hidden' : ''}></button>
+          ${def.trash === false ? '' : '<select data-f="papirkurv" aria-label="Flere filtre"><option value="">Aktive</option><option value="1">Papirkurven</option></select>'}
         </div>
-        <nav class="alpha ${def.nav === 'years' ? 'years' : ''}" id="${id('nav')}" aria-label="${def.nav === 'letters' ? 'Alfabetisk navigation' : 'År'}"></nav>
+        <nav class="alpha ${def.nav === 'years' ? 'years' : ''}" id="${id('nav')}" ${def.nav === 'none' ? 'hidden' : ''} aria-label="${def.nav === 'letters' ? 'Alfabetisk navigation' : 'År'}"></nav>
       </div>
       <div id="${id('panel')}"></div>
       <ul class="list" id="${id('list')}" role="listbox" aria-label="${esc(def.title)}" tabindex="-1"></ul>
@@ -141,7 +147,7 @@ export function makeRegistry<L extends { uid: string }, D extends { uid: string;
     <main class="col main detail" id="${id('detail')}" aria-label="Detaljer"></main>`;
 
     const q = el('q') as HTMLInputElement;
-    q.addEventListener('input', debounce(() => { st.f.q = q.value.trim(); st.f[navKey] = ''; void apply(); }, 180));
+    q.addEventListener('input', debounce(() => { st.f.q = q.value.trim(); if (navKey) st.f[navKey] = ''; void apply(); }, 180));
     q.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
       if (e.key === 'Escape' && q.value) { q.value = ''; st.f.q = ''; void apply(); }
@@ -159,6 +165,7 @@ export function makeRegistry<L extends { uid: string }, D extends { uid: string;
       const b = (e.target as HTMLElement).closest('button[data-n]');
       if (!b) return;
       const v = b.getAttribute('data-n') ?? '';
+      if (!navKey) return;
       st.f[navKey] = st.f[navKey] === v ? '' : v;
       void apply();
     });
@@ -209,7 +216,7 @@ export function makeRegistry<L extends { uid: string }, D extends { uid: string;
     const key = JSON.stringify(st.f);
     const query: Record<string, unknown> = { q: st.f.q, visibility: st.f.synlighed, sort: st.f.sort, order: st.f.order, trash: st.f.papirkurv ? 1 : '', page, per_page: 60 };
     if (def.nav === 'letters') query.letter = st.f.bogstav;
-    else query.year = st.f.aar;
+    else if (def.nav === 'years') query.year = st.f.aar;
     for (const [urlKey, apiKey] of def.filters()) query[apiKey] = st.f[urlKey];
     const res = await api<{ items: L[]; total: number; page: number; letters?: Record<string, number>; years?: Record<string, number> }>(def.api, { query });
     if (key !== JSON.stringify(st.f)) return;
@@ -229,7 +236,7 @@ export function makeRegistry<L extends { uid: string }, D extends { uid: string;
         const n = st.facets[l] ?? 0;
         return `<button type="button" data-n="${l}" class="${st.f.bogstav === l ? 'on' : ''}" ${n === 0 && st.f.bogstav !== l ? 'disabled' : ''} aria-pressed="${st.f.bogstav === l}" title="${n}">${l === '#' ? '0–9' : l}</button>`;
       }).join('');
-    } else {
+    } else if (def.nav === 'years') {
       const years = Object.keys(st.facets).sort((a, b) => Number(b) - Number(a));
       nav.innerHTML = years.map((y) => `<button type="button" data-n="${y}" class="${st.f.aar === y ? 'on' : ''}" aria-pressed="${st.f.aar === y}" title="${st.facets[y]} begivenheder">${y === '0' ? 'Uden år' : y}</button>`).join('');
     }
@@ -380,10 +387,11 @@ export function makeRegistry<L extends { uid: string }, D extends { uid: string;
     name.focus();
     const dupBox = el('dup');
     if (def.duplicates) {
+      const field = $(`[name="${def.dupField ?? 'name'}"]`, form) as HTMLInputElement;
       const check = debounce(async () => {
-        if (name.value.trim().length < 3) { dupBox.innerHTML = ''; return; }
+        if (field.value.trim().length < 3) { dupBox.innerHTML = ''; return; }
         try {
-          const dups = await def.duplicates!(name.value);
+          const dups = await def.duplicates!(field.value);
           if (!dupBox.isConnected) return;
           dupBox.innerHTML = dups.length ? `<div class="note warn" style="font-size:12.5px">${dups.map((x) => `${x.exact ? 'Findes allerede' : `Ligner (${x.score} %)`}: <a href="${esc(config.base + K + '/' + x.uid)}" data-open="${esc(x.uid)}"><b>${esc(x.name)}</b></a>${x.date ? ` <span class="muted">${esc(x.date.slice(0, 4))}</span>` : ''}`).join('<br>')}</div>` : '';
           for (const a of $$('a[data-open]', dupBox)) a.addEventListener('click', (e) => { e.preventDefault(); closeQuick(); void ctx.select(a.getAttribute('data-open')); });
@@ -446,9 +454,10 @@ export function cap(s: string): string {
 }
 
 /** Fælles hoved for en profil: kategorier/undertitel, navn, fakta og knapper. */
-export function detailHead(opts: { kicker: string; name: string; aka?: string; facts: string; actions: string; initials?: string }): string {
-  return `<header class="detail-head"${opts.initials ? '' : ' style="grid-template-columns:1fr auto"'}>
-    ${opts.initials ? `<div class="av ini big" aria-hidden="true">${esc(opts.initials)}</div>` : ''}
+export function detailHead(opts: { kicker: string; name: string; aka?: string; facts: string; actions: string; initials?: string; avatar?: string }): string {
+  const av = opts.avatar ?? (opts.initials ? `<div class="av ini big" aria-hidden="true">${esc(opts.initials)}</div>` : '');
+  return `<header class="detail-head"${av ? '' : ' style="grid-template-columns:1fr auto"'}>
+    ${av}
     <div>
       <button class="btn sm ghost mobile-back" type="button" data-act="back">‹ Til listen</button>
       <div class="muted" style="font-size:12.5px">${opts.kicker}</div>

@@ -132,7 +132,7 @@ export function formDialog(title: string, body: string, confirmLabel: string, on
   });
 }
 
-const TYPE_LABEL: Record<LookupHit['type'], string> = { person: 'person', band: 'band', organization: 'organisation', event: 'begivenhed' };
+const TYPE_LABEL: Record<LookupHit['type'], string> = { person: 'person', band: 'band', organization: 'organisation', event: 'begivenhed', archive_link: 'arkivlink' };
 
 export interface Picked { uid?: string; name: string; type: LookupHit['type'] }
 
@@ -160,7 +160,7 @@ export function pickEntity(types: LookupHit['type'][], title: string, opts: { cr
       const shown = hits.filter((h) => !(opts.exclude ?? []).includes(h.uid));
       const exact = shown.some((h) => h.exact);
       list.innerHTML = shown.map((h, i) => `<li><button type="button" class="pick" data-i="${i}" role="option"><b>${esc(h.name)}</b>${types.length > 1 ? ` <span class="tag">${esc(TYPE_LABEL[h.type])}</span>` : ''}${h.sub ? ` <span class="muted">${esc(h.sub)}</span>` : ''}</button></li>`).join('')
-        + (opts.create && q.length >= 2 ? types.filter((t) => t !== 'event').map((t) => `<li><button type="button" class="pick create" data-new="${t}">Opret “${esc(q)}” som ny ${esc(TYPE_LABEL[t])}${exact ? ' <span class="muted">(et navn som dette findes allerede)</span>' : ''}</button></li>`).join('') : '')
+        + (opts.create && q.length >= 2 ? types.filter((t) => t !== 'event' && t !== 'archive_link').map((t) => `<li><button type="button" class="pick create" data-new="${t}">Opret “${esc(q)}” som ny ${esc(TYPE_LABEL[t])}${exact ? ' <span class="muted">(et navn som dette findes allerede)</span>' : ''}</button></li>`).join('') : '')
         + (q.length >= 2 && shown.length === 0 && !opts.create ? '<li class="muted" style="padding:8px 2px">Ingen fundet.</li>' : '');
       for (const b of $$('button[data-i]', list)) b.addEventListener('click', () => { const h = shown[Number(b.dataset.i)]; done({ uid: h.uid, name: h.name, type: h.type }); });
       for (const b of $$('button[data-new]', list)) b.addEventListener('click', () => done({ name: q, type: b.dataset.new as LookupHit['type'] }));

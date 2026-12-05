@@ -1,6 +1,6 @@
 // "Registrér koncert": band, begivenhed, medlemmer og synlighed i ét panel – gemmes som én transaktion.
-// Trin 3 (fælles arkivlink) og 4 (billeder) kommer med billeder og links i fase 4.
-import { api, type Band } from '../api.js';
+// Trin 3 (fælles arkivlink) og 4 (billeder) udføres lige efter, at koncerten er gemt.
+import { api, uploadImage, type ArchiveLink, type Band } from '../api.js';
 import { $, $$, debounce, esc } from '../util.js';
 import { toast } from '../ui.js';
 import { navigate } from '../main.js';
@@ -28,7 +28,14 @@ export async function openConcert(preset: Preset): Promise<void> {
       <li><h3>2. Medlemmer</h3><div id="cc-members"><p class="muted">Vælg bandet først.</p></div>
         <div data-rep-box="cc-new"></div>
         <button type="button" class="btn sm" id="cc-add-member">+ Nyt medlem</button></li>
-      <li class="later"><h3>3. Fælles link og 4. Billeder</h3><p class="muted" style="margin:0">Kommer i fase 4 (billeder og arkivlinks).</p></li>
+      <li><h3>3. Fælles link (valgfrit)</h3>
+        <div class="grid-2"><div class="field"><label for="cc-url">Adresse i Jottacloud</label><input class="input" id="cc-url" name="cc_url" autocomplete="off" placeholder="https://www.jottacloud.com/s/…"><div id="cc-found" class="hint"></div></div>
+          <div class="field"><label for="cc-ltitle">Titel</label><input class="input" id="cc-ltitle" name="cc_ltitle" placeholder="Fx Lavvande, Strandscenen"></div></div>
+        <div class="hint">Linket gemmes én gang og knyttes til begivenheden og bandet. Findes adressen allerede, genbruges linket.</div></li>
+      <li><h3>4. Billeder (valgfrit)</h3>
+        <input type="file" id="cc-files" name="cc_files" accept="image/jpeg,image/png,image/webp" multiple aria-label="Billeder af bandet">
+        <div class="hint">Billederne markeres med bandet og uploades, når koncerten er gemt. Billedgrænsen gælder. Medlemmer markeres bagefter på begivenheden.</div>
+        <div id="cc-log" class="upload-log" aria-live="polite"></div></li>
       <li><h3>5. Synlighed</h3>${seg('cc_vis', [['ikke_offentlig', 'Ikke-offentlig'], ['godkendte', 'Kun godkendte'], ['offentlig', 'Offentlig']], 'ikke_offentlig')}
         <div class="hint">Gælder det, der oprettes nu: nyt band, ny begivenhed, nye personer og al deltagelse. Eksisterende profiler ændres ikke.</div></li>
     </ol>`;
@@ -46,10 +53,42 @@ export async function openConcert(preset: Preset): Promise<void> {
       ...readMemberChoices($('#cc-members', form) as HTMLElement),
       ...$$('[data-rep="ccm"]', form).map((r) => ({ name: ($('input[name="m_name"]', r) as HTMLInputElement).value.trim(), role: ($('input[name="m_role"]', r) as HTMLInputElement).value.trim(), participation: segValue(r, 'ccn') || 'individuel' })).filter((m) => m.name),
     ];
-    const res = await api<{ event: string; created: Record<string, number> }>('/concerts', { method: 'POST', body: { band: state.band.uid ? { uid: state.band.uid } : { name: state.band.name }, event: eventIn, members, visibility: segValue(form, 'cc_vis') || 'ikke_offentlig' } });
+    const res = await api<{ event: string; band: string; created: Record<string, number> }>('/concerts', { method: 'POST', body: { band: state.band.uid ? { uid: state.band.uid } : { name: state.band.name }, event: eventIn, members, visibility: segValue(form, 'cc_vis') || 'ikke_offentlig' } });
     createdEvent = res.event;
     const c = res.created;
     const parts = [c.bands ? 'nyt band' : '', c.events ? 'ny begivenhed' : '', c.persons ? `${c.persons} ${c.persons === 1 ? 'ny person' : 'nye personer'}` : ''].filter(Boolean);
+    const vis = segValue(form, 'cc_vis') || 'ikke_offentlig';
+    // Trin 3: fælles link.
+    const url = val(form, 'cc_url');
+    if (url) {
+      try {
+        await api<ArchiveLink>('/archive-links', { method: 'POST', body: { url, title: val(form, 'cc_ltitle'), link_type: 'album', visibility: vis, targets: [{ type: 'event', uid: res.event }, { type: 'band', uid: res.band }] } });
+        parts.push('link');
+      } catch (e) {
+        parts.push(`linket blev ikke gemt: ${(e as Error).message}`);
+      }
+    }
+    // Trin 4: billeder af bandet.
+    const files = ($('#cc-files', form) as HTMLInputElement).files;
+    if (files?.length) {
+      const log = $('#cc-log', form) as HTMLElement;
+      let ok = 0;
+      const failed: string[] = [];
+      for (const f of Array.from(files)) {
+        const li = document.createElement('div');
+        li.innerHTML = `${esc(f.name)} <progress max="100" value="0"></progress>`;
+        log.appendChild(li);
+        try {
+          await uploadImage(f, { event: res.event, bands: [res.band], visibility: vis }, (p) => { ($('progress', li) as HTMLProgressElement).value = p; });
+          li.innerHTML = `${esc(f.name)} <span class="ok">uploadet</span>`;
+          ok++;
+        } catch (e) {
+          li.innerHTML = `${esc(f.name)} <span class="err">${esc((e as Error).message)}</span>`;
+          failed.push(f.name);
+        }
+      }
+      parts.push(`${ok} ${ok === 1 ? 'billede' : 'billeder'}${failed.length ? `, ${failed.length} afvist` : ''}`);
+    }
     toast('Koncerten er registreret' + (parts.length ? ` (${parts.join(', ')})` : ''));
   }, {
     wide: true,
@@ -88,6 +127,13 @@ export async function openConcert(preset: Preset): Promise<void> {
         $('[data-rep-box="cc-new"]', form)?.insertAdjacentHTML('beforeend', `<div class="rep-row" data-rep="ccm" style="grid-template-columns:1fr 1fr auto auto"><input class="input" name="m_name" placeholder="Navn" aria-label="Navn"><input class="input" name="m_role" placeholder="Instrument" aria-label="Instrument">${seg('ccn', [['individuel', 'Individuelt'], ['gruppe', 'I gruppe'], ['relateret', 'Ikke bekr.']], 'individuel')}<button type="button" class="btn sm ghost" data-remove>Fjern</button></div>`);
         ($('[data-rep="ccm"]:last-child input', form) as HTMLInputElement | null)?.focus();
       });
+      const curl = $('#cc-url', form) as HTMLInputElement;
+      curl.addEventListener('input', debounce(async () => {
+        try {
+          const r = await api<{ link: ArchiveLink | null }>('/archive-links/check', { query: { url: curl.value } });
+          ($('#cc-found', form) as HTMLElement).innerHTML = r.link ? `Findes allerede: <b>${esc(r.link.title)}</b> – genbruges.` : '';
+        } catch { /* intet */ }
+      }, 250));
       // Serie foreslås ud fra navnet på en ny begivenhed.
       const ename = $('#cc-ename', form) as HTMLInputElement;
       ename.addEventListener('input', debounce(async () => {

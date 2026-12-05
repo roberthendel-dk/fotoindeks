@@ -5,6 +5,8 @@ import { confirmDialog, legend, statusDot, STATUS_LABEL, toast, VIS_LABEL, visBa
 import { loadCategories, navigate, store } from '../main.js';
 import { bindSeg, editMembership, endMembership, fmtPeriod, formDialog, membershipFields, PART_OPTIONS, pickEntity, readMembership, seg as segCtl, segValue as segVal, visCell, visSelect } from '../rel.js';
 import { outsideLine } from './bands.js';
+import { avatar, bindProfileImages, profileImages } from './images.js';
+import { bindLinks, linksSection } from './links.js';
 import type { Membership } from '../api.js';
 
 interface Filters {
@@ -255,7 +257,7 @@ function renderList(): void {
         : esc([p.profession, p.categories.map((c) => c.name).slice(0, 2).join(', ')].filter(Boolean).join(' · ') || ' ');
       const meta = p.last_photo_date ? `${esc(p.last_photo_date.slice(0, 4))}<br>${p.event_count} beg.` : `<span class="muted">${p.status_manual ? 'manuel' : ''}</span>`;
       return `${head}<li class="row" role="option" tabindex="-1" data-uid="${esc(p.uid)}" aria-selected="false">
-        <div class="av ini" aria-hidden="true">${esc(initials(p.display_name))}</div>
+        ${p.primary_image ? `<div class="av photo ithumb" aria-hidden="true"><img src="${esc(p.primary_image)}" alt="" loading="lazy"></div>` : `<div class="av ini" aria-hidden="true">${esc(initials(p.display_name))}</div>`}
         <div style="min-width:0"><div class="nm">${statusDot(p.status)}<span class="t">${esc(p.display_name)}</span></div><div class="sub">${sub}</div></div>
         <div class="meta">${meta}</div></li>`;
     }).join('');
@@ -322,7 +324,7 @@ function renderView(p: Person): void {
   box.innerHTML = `
     ${p.deleted ? `<div class="note warn trash-banner">Personen ligger i papirkurven. <button class="btn sm" type="button" id="d-restore">Gendan</button></div>` : ''}
     <header class="detail-head">
-      <div class="av ini big" aria-hidden="true">${esc(initials(p.display_name))}</div>
+      ${avatar(p.images, initials(p.display_name))}
       <div>
         <button class="btn sm ghost mobile-back" type="button" id="d-back">‹ Til listen</button>
         <div class="muted" style="font-size:12.5px">${cats || 'Ingen kategori'}</div>
@@ -354,11 +356,15 @@ function renderView(p: Person): void {
       </dl>
     </div>
     ${relationsHtml(p)}
+    ${profileImages(p.images, p.deleted)}
+    ${linksSection(p.archive_links, p.deleted)}
     ${p.description_public ? `<div class="section"><div class="section-h"><h2>Beskrivelse</h2>${p.description_visible ? visBadge(p.visibility) : visBadge('ikke_offentlig')}</div><p class="muted-2" style="margin:0;max-width:64ch;white-space:pre-line">${esc(p.description_public)}</p></div>` : ''}
     ${p.notes_internal ? `<div class="section"><div class="section-h"><h2>Interne noter</h2><span class="muted" style="font-size:12px">Vises aldrig udadtil</span></div><p class="muted-2" style="margin:0;max-width:64ch;white-space:pre-line">${esc(p.notes_internal)}</p></div>` : ''}
     <div class="section muted" style="font-size:12px">Oprettet ${esc(p.created_at.slice(0, 10))} · senest ændret ${esc(p.updated_at.slice(0, 16).replace(' ', ' kl. '))} (UTC)</div>`;
 
   bindRelations(p);
+  bindProfileImages(box, 'person', { uid: p.uid, name: p.display_name }, () => refreshAfterChange(p.uid));
+  bindLinks(box, 'person', p.uid, p.display_name, () => refreshAfterChange(p.uid), guarded);
   $('#d-edit')?.addEventListener('click', () => void select(p.uid, true));
   $('#d-back')?.addEventListener('click', () => void select(null));
   $('#d-trash')?.addEventListener('click', async () => {

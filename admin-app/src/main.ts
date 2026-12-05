@@ -8,6 +8,7 @@ import { renderCategories } from './views/categories.js';
 import { renderBands } from './views/bands.js';
 import { renderOrganizations } from './views/organizations.js';
 import { renderEvents } from './views/events.js';
+import { renderLinks } from './views/links.js';
 
 export const store: { meta: Meta | null; categories: CategoryNode[] } = { meta: null, categories: [] };
 
@@ -23,6 +24,7 @@ const ICONS: Record<string, string> = {
   bands: '<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2 20c.8-3 3-5 6-5s5.2 2 6 5M12 18c.9-2 2.4-3 4-3 3 0 5.2 2 6 5"/>',
   organisationer: '<path d="M4 21V5l8-3 8 3v16M9 21v-5h6v5M8 9h2M14 9h2M8 13h2M14 13h2"/>',
   begivenheder: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  arkivlinks: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
 };
 const MENU: [string, string, string][] = [
   ['overblik', 'Overblik', ''],
@@ -30,6 +32,7 @@ const MENU: [string, string, string][] = [
   ['bands', 'Bands', 'bands'],
   ['organisationer', 'Organisationer', 'organisationer'],
   ['begivenheder', 'Begivenheder', 'begivenheder'],
+  ['arkivlinks', 'Arkivlinks', 'arkivlinks'],
   ['kategorier', 'Kategorier', 'kategorier'],
 ];
 
@@ -60,9 +63,9 @@ async function route(): Promise<void> {
   const path = currentPath();
   const [section = ''] = path.split('/');
   const active = section === '' ? 'overblik' : section;
-  const known = ['personer', 'kategorier', 'bands', 'organisationer', 'begivenheder'];
+  const known = ['personer', 'kategorier', 'bands', 'organisationer', 'begivenheder', 'arkivlinks'];
   const view = section === '' ? 'overblik' : known.includes(section) ? section : 'ukendt';
-  const threeCol = ['personer', 'bands', 'organisationer', 'begivenheder'].includes(view);
+  const threeCol = ['personer', 'bands', 'organisationer', 'begivenheder', 'arkivlinks'].includes(view);
 
   if (mountedView !== active) {
     app.className = 'app' + (threeCol ? '' : ' two');
@@ -77,6 +80,7 @@ async function route(): Promise<void> {
     else if (view === 'bands') await renderBands(target, path.split('/').slice(1));
     else if (view === 'organisationer') await renderOrganizations(target, path.split('/').slice(1));
     else if (view === 'begivenheder') await renderEvents(target, path.split('/').slice(1));
+    else if (view === 'arkivlinks') await renderLinks(target, path.split('/').slice(1));
     else target.innerHTML = `<main class="col main"><div class="detail-empty"><div><b>Siden findes ikke</b><a href="${esc(config.base)}" data-link="">Til overblikket</a></div></div></main>`;
   } catch (e) {
     toast((e as Error).message, true);

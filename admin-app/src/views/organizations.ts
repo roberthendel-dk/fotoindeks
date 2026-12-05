@@ -6,6 +6,7 @@ import { store } from '../main.js';
 import { categoryChecks, checked, readCategories, seg, segValue, splitList, val, visCell } from '../rel.js';
 import { detailHead, dlRow, makeRegistry, repeater, stamp, std, textSection, type Ctx } from './registry.js';
 import { addMember, bindMembers, categoryOptions, memberRows } from './bands.js';
+import { bindLinks, linksSection } from './links.js';
 
 const aliasRow = (a = '') => `<div class="rep-row" data-rep="alias" style="grid-template-columns:1fr auto"><input class="input" name="alias" value="${esc(a)}" aria-label="Andet navn"><button type="button" class="btn sm ghost" data-remove>Fjern</button></div>`;
 
@@ -88,11 +89,13 @@ function renderOrg(o: Organization, box: HTMLElement, ctx: Ctx): void {
         ${o.events.map((e) => `<tr><td class="num" style="white-space:nowrap">${esc(e.event.date_label ?? '—')}</td><td><a href="${esc(config.base + 'begivenheder/' + e.event.uid)}" data-link="begivenheder/${esc(e.event.uid)}"><b>${esc(e.event.name)}</b></a></td><td>${visCell(e.visibility, e.effective)}</td></tr>`).join('')}
       </tbody></table></div>`}
     </div>
+    ${linksSection(o.archive_links, o.deleted)}
     ${o.tags.length ? `<div class="section"><dl class="dl">${dlRow('Tags', o.tags.join(', '))}</dl></div>` : ''}
     ${textSection('Beskrivelse', o.description_public, o.description_visible ? visBadge(o.visibility) : visBadge('ikke_offentlig'))}
     ${textSection('Interne noter', o.notes_internal, '<span class="muted" style="font-size:12px">Vises aldrig udadtil</span>')}
     ${stamp(o)}`;
   bindMembers(box.querySelector('#o-members') as HTMLElement, o.members, ctx, reload);
+  bindLinks(box, 'organization', o.uid, o.name, reload, ctx.guarded);
   box.querySelector('[data-act="add-existing"]')?.addEventListener('click', () => void ctx.guarded(async () => { if (await addMember('organization', o.uid, o.name, false)) { toast('Tilføjet'); await reload(); } }));
   box.querySelector('[data-act="add-new"]')?.addEventListener('click', () => void ctx.guarded(async () => { if (await addMember('organization', o.uid, o.name, true)) { toast('Personen er oprettet og tilføjet'); await reload(); } }));
 }
