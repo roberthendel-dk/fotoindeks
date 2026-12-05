@@ -53,8 +53,8 @@ do_action('plugins_loaded');
 do_action('init');
 global $wpdb;
 $tables = $wpdb->get_col("SHOW TABLES LIKE '{$wpdb->prefix}fi_%'");
-check('44 tabeller oprettet', count($tables) === 44, (string) count($tables));
-check('migrationsversion er 3', (int) get_option(Migrator::OPTION) === 3, (string) get_option(Migrator::OPTION));
+check('45 tabeller oprettet', count($tables) === 45, (string) count($tables));
+check('migrationsversion er 4', (int) get_option(Migrator::OPTION) === 4, (string) get_option(Migrator::OPTION));
 check('43 standardkategorier (5 + 38)', (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}fi_categories") === 43);
 check('12 begivenhedstyper og 8 organisationstyper', (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}fi_event_types") === 12 && (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}fi_organization_types") === 8);
 check('Jottacloud er standardudbyder', $wpdb->get_var("SELECT name FROM {$wpdb->prefix}fi_archive_providers WHERE is_default = 1") === 'Jottacloud');
@@ -226,6 +226,10 @@ require __DIR__ . '/images.php';
 
 // ------------------------------------------------------------ Fase 5: preview (kontrakttests over HTTP)
 require __DIR__ . '/preview.php';
+
+// ------------------------------------------------------------ Fase 6: værktøjer
+wp_set_current_user($fiadmin);
+require __DIR__ . '/tools.php';
 
 wp_set_current_user(0);
 for ($i = 0; $i < 5; $i++) {
