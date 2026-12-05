@@ -9,6 +9,14 @@ export interface Config {
   wpAdminUrl: string;
   systemName: string;
   version: string;
+  downloadUrl: string;
+  downloadNonce: string;
+}
+
+/** Adresse til en fil-download (eksport, skabelon, backup) via admin-post.php. */
+export function downloadHref(params: Record<string, string>, extra = ''): string {
+  const q = new URLSearchParams({ action: 'fotoindeks_download', _wpnonce: config.downloadNonce, ...params });
+  return config.downloadUrl + '?' + q.toString() + (extra ? '&' + extra : '');
 }
 
 export const config: Config = JSON.parse(document.getElementById('fi-config')?.textContent ?? '{}');
@@ -331,3 +339,24 @@ export function uploadImage(file: File, data: Record<string, unknown>, onProgres
     xhr.send(fd);
   });
 }
+
+// ---- Fase 6: oversigter og værktøjer
+
+export type OverviewType = 'persons' | 'bands' | 'organizations' | 'events' | 'images';
+export interface OverviewDim { key: string; label: string; kind: string; group: boolean }
+export interface OverviewMeta { types: { type: OverviewType; label: string; dims: OverviewDim[] }[]; views: SavedView[] }
+export interface SavedView { uid: string; name: string; type: OverviewType; query: string }
+export interface OverviewItem {
+  id: number; uid: string; name: string; sub?: string | null; group?: string | null; also?: string[];
+  categories?: string[]; bands?: string[]; status?: StatusValue; status_manual?: boolean; events?: number; images?: number; last?: string | null;
+  members?: number; date?: string | null; participants?: number; thumb?: string; location?: string | null; event?: string | null; event_uid?: string | null;
+  persons?: string[]; tags?: string[]; visibility: Visibility;
+}
+export interface OverviewResult {
+  type: OverviewType; total: number; entries: number; page: number; per_page: number; pages: number;
+  groups: { key: string; label: string; count: number; collapsed: boolean }[]; items: OverviewItem[];
+  applied: { q: string; f: Record<string, string>; g: string; sort: string[] };
+}
+export interface FilterValue { key: string; label: string; count: number }
+export interface BulkEffect { kind: 'warn' | 'info'; text: string; count: number; names: string[] }
+export interface BulkResult { type: OverviewType; selected: number; changed: number; unchanged: number; operations: string[]; effects: BulkEffect[] }
