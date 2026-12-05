@@ -61,11 +61,13 @@ const app = document.getElementById('app') as HTMLElement;
 let mountedView = '';
 
 function shell(active: string): string {
-  return `<aside class="side" aria-label="Hovedmenu">
+  return `<aside class="side" id="fi-side" aria-label="Hovedmenu">
       <div class="brand"><b>${esc(config.systemName || 'Fotoindeks')}</b><span>Admin</span></div>
       <nav class="nav">${MENU.map(([key, label, path]) => `<a href="${esc(config.base + path)}" data-link="${esc(path)}" class="${key === active ? 'on' : ''}" ${key === active ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[key]}</svg><span class="l">${esc(label)}</span></a>`).join('')}</nav>
       <div class="side-foot"><span class="who"><span>${esc(config.user.name)}</span><a href="${esc(config.logoutUrl)}">Log ud</a></span><button type="button" data-theme-toggle>Lys/mørk</button></div>
-    </aside><div id="view" style="display:contents"></div>`;
+    </aside><div class="side-scrim" data-menu-close hidden></div>
+    <header class="mtop"><button type="button" class="mtop-btn" data-menu aria-label="Åbn menuen" aria-expanded="false" aria-controls="fi-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><b>${esc(MENU.find(([k]) => k === active)?.[1] ?? 'Fotoindeks')}</b><span class="mtop-brand">${esc(config.systemName || 'Fotoindeks')}</span></header>
+    <div id="view" style="display:contents"></div>`;
 }
 
 async function route(): Promise<void> {
@@ -100,6 +102,18 @@ async function route(): Promise<void> {
   mountedView = active;
 }
 
+/** Mobilmenu: sidemenuen glider ind fra venstre. */
+function setMenu(open: boolean): void {
+  app.classList.toggle('menu-open', open);
+  const btn = app.querySelector('[data-menu]') as HTMLButtonElement | null;
+  btn?.setAttribute('aria-expanded', String(open));
+  const scrim = app.querySelector('.side-scrim') as HTMLElement | null;
+  if (scrim) scrim.hidden = !open;
+  if (open) (app.querySelector('.side .nav a.on, .side .nav a') as HTMLElement | null)?.focus();
+  else if (btn && app.contains(document.activeElement) && document.activeElement?.closest('.side')) btn.focus();
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && app.classList.contains('menu-open')) setMenu(false); });
+
 function applyTheme(theme: string): void {
   document.documentElement.setAttribute('data-theme', theme);
 }
@@ -111,7 +125,10 @@ async function boot(): Promise<void> {
 
   document.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
+    if (t.closest('[data-menu]')) { setMenu(!app.classList.contains('menu-open')); return; }
+    if (t.closest('[data-menu-close]')) { setMenu(false); return; }
     const link = t.closest('a[data-link]') as HTMLAnchorElement | null;
+    if (link && link.closest('.side')) setMenu(false);
     if (link && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
       e.preventDefault();
       navigate(link.getAttribute('data-link') ?? '');

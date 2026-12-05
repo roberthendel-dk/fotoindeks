@@ -1,6 +1,6 @@
 # Statusrapport – fase 6 (værktøjer)
 
-5. december 2026 · gren `fase-6` · plugin og tema version 0.6.0
+5. december 2026 · gren `fase-6` · plugin og tema version 0.6.1
 
 ## Det virker
 
@@ -37,6 +37,7 @@
 
 ## Rettet undervejs
 
+- **0.6.1 – mobil:** Administrationen blev klemt ind i en smal kolonne på telefoner. Nu fylder indholdet hele bredden, og en topbjælke med menuknap åbner sidemenuen. Alle 18 skærme er kontrolleret i 390 px bredde.
 - Gendannelse fejlede på SQLite, fordi underkategorier og personers primære billede peger på rækker, der slettes eller indsættes senere. Rækkefølgen håndteres nu eksplicit, så det virker med fremmednøgler slået til.
 - Oversigternes værdier blev gemt mellem to forespørgsler i samme PHP-kørsel og kunne derfor være forældede. Nu beregnes de pr. forespørgsel.
 - Tosøjlede administrationsskærme (Overblik, Kategorier, Brugere og adgang) brugte kun en smal kolonne på mobil. Det er rettet.
@@ -62,7 +63,6 @@ Acceptkriterierne **21–25** og **34** er dækket af tests. Dermed er alle acce
 
 - Ikke kørt på rigtig MySQL 8 og Apache (Simply.com), herunder gendannelse med `SET FOREIGN_KEY_CHECKS` og tidsgrænser ved store importer og masseredigeringer.
 - JSON-backuppen gendanner data, men ikke WordPress' vedhæftninger til billederne. Ved flytning til en ny server bruges Simply.com's samlede backup; ZIP-filen er et arkiv af billederne.
-- Administrationen har ingen mobilmenu endnu – skærmene virker på mobil, men sidemenuen er skjult.
 
 ## Næste fase
 

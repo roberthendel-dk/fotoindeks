@@ -1,10 +1,10 @@
-# Fotoindeks – plugin (version 0.6.0, fase 6)
+# Fotoindeks – plugin (version 0.6.1, fase 6)
 
 Fotoindeks er et søgbart register over de personer, bands, organisationer og begivenheder, som en fotograf har fotograferet. Denne version indeholder **grundsystemet** (database, roller og adgang, personregistret, kategorier, dubletkontrol, søgning og administrationen på `/admin`) og **relationerne**: bands og medlemskaber med perioder, organisationer, begivenheder, serier, steder, fotograferinger, deltagelse, fotograferingsstatus og "Registrér koncert" – og **billeder og links**: beskyttet upload, billed-endpointet `/fi-billede/`, markeringer, billedgrænsen i lag, rækkefølge, primære billeder og arkivlinks – samt **preview** (temaet og adgang) og **værktøjerne**: oversigter med gruppering, masseredigering, import, eksport, dubletsammenlægning, statistik, papirkurv, datakvalitet og backup.
 
 ## Installation
 
-1. Upload `fotoindeks-0.6.0.zip` under **Plugins → Tilføj nyt → Upload plugin** og aktivér.
+1. Upload `fotoindeks-0.6.1.zip` under **Plugins → Tilføj nyt → Upload plugin** og aktivér.
 2. Gå til **Indstillinger → Permalinks**, og tryk **Gem** én gang. Det sikrer, at adresserne `/admin` og `/fi-billede/` virker. Aktiveringen og opdateringer gør det normalt selv.
    Billeder lægges i `wp-content/uploads/fotoindeks/`, som lukkes med en `.htaccess` (Apache, som Simply.com bruger). **Kør efter installation:** åbn adressen på en af filerne i mappen direkte i browseren – den skal give "Forbidden". Svarer den med billedet, er `.htaccess` ikke slået til.
 3. Åbn `https://ditdomæne.dk/admin`. Er du ikke logget ind, sendes du til WordPress-login og derefter tilbage til Fotoindeks.
@@ -40,7 +40,7 @@ Ved aktivering oprettes:
 | Markeringer og genbrug | Ét billede kan markeres med mange personer og bands uden ny upload. **Genbrug billede fra begivenheden** tilføjer profilen til et billede, der allerede er uploadet. Mærkaterne viser hver persons/bands antal ved begivenheden, fx "Jonas 5/5", og hvem der er over grænsen. **Gem billeder** gemmer alt samlet – fejler én regel, gemmes ingen af markeringerne. |
 | Rækkefølge og primært billede | Træk billederne, eller brug ← →. Profilen viser de første 5 pr. begivenhed (indstilling), resten under "Vis alle". ★ vælger det primære billede (gul ramme), som også vises i lister og profilhovedet. |
 | Arkivlinks | **Arkivlinks** i menuen, eller **+ Link** på en profil. Indsæt adressen på et Jottacloud-album, en mappe eller et galleri. Samme adresse gemmes kun én gang – findes den, genbruges linket. Ret adressen ét sted, så slår det igennem på alle profiler. Et link kan først slettes, når det ikke bruges nogen steder. Fotoindeks henter aldrig noget fra linket. |
-| Preview (temaet) | Installér og aktivér temaet **Fotoindeks-tema** (`fotoindeks-tema-0.6.0.zip`, se temaets LAESMIG). Forsiden viser arkivet som liste eller galleri; desuden bands, begivenheder, profiler, søgning, kontakt og login. Alt filtreres efter den besøgendes perspektiv. |
+| Preview (temaet) | Installér og aktivér temaet **Fotoindeks-tema** (`fotoindeks-tema-0.6.1.zip`, se temaets LAESMIG). Forsiden viser arkivet som liste eller galleri; desuden bands, begivenheder, profiler, søgning, kontakt og login. Alt filtreres efter den besøgendes perspektiv. |
 | Brugere og adgang | Menupunktet **Brugere og adgang**: offentlig del til/fra (standard fra = hele siden bag login), adgangsmåder (fælles adgangskode, invitationer, rollen Preview), loginvarighed (standard 30 dage), indeksering, kontaktoplysninger med egen synlighed og introtekst. **Skift fælles adgangskode** logger alle ud, der brugte den gamle. **Log alle ud** lukker alle preview-sessioner. |
 | Invitationer | **+ Ny invitation** med modtager, udløb og evt. maks. antal besøg. Linket vises kun én gang – kopiér det, eller send det som mail (`wp_mail`; SMTP opsættes i `wp-config.php`/hos Simply.com). **Tilbagekald** lukker linket og modtagerens session med det samme. **Forny** genåbner samme link med ny udløbsdato. |
 | Vis som preview | **Vis som offentlig/godkendt** på adgangsskærmen og **Se i preview** på profilerne åbner temaet. Administratorer ser en bjælke øverst, hvor perspektivet kan skiftes (også til en bestemt invitation), og **Vis skjulte** viser, hvad der er skjult på siden og hvorfor. |
@@ -120,7 +120,6 @@ Forslagene i `docs/fase1/01-uklarheder.md` er brugt, hvor de berører fase 2:
 - **Låsning ved samtidige uploads** (`SELECT … FOR UPDATE`) bruges kun på MySQL og er derfor ikke afprøvet her. SQLite har kun én skriver ad gangen.
 - **Gendannelse af billedfiler:** JSON-backuppen gendanner alle data, men billedfilerne følger med WordPress' vedhæftninger. Flyt hele WordPress med Simply.com's backup ved en ny server; ZIP-filen er et arkiv af billederne, ikke en automatisk genindlæsning.
 - **Masseredigering** er begrænset til 2.000 rækker ad gangen, så den kan nå at blive færdig inden for Simply.com's tidsgrænse for PHP.
-- **Mobilmenu i administrationen:** På smalle skærme er sidemenuen skjult; skærmene virker, men navigationen sker via links og adresser. En mobilmenu kommer i fase 7.
 - **Billeder uden begivenhed** har ingen grænse (grænsen tælles pr. begivenhed).
 - **`.htaccess`-beskyttelsen** er afprøvet med en udviklingsserver, der efterligner Apache. Den skal kontrolleres på Simply.com (se Installation).
 - Billeder i papirkurven slettes ikke permanent automatisk. Filerne bliver liggende (beskyttet), indtil permanent sletning kommer i fase 6.
@@ -144,6 +143,7 @@ Fase 6 dækker acceptkriterierne **21** masseredigering (forhåndsvisning ruller
 
 ## Changelog
 
+- **0.6.1**: Administrationen på mobil: indholdet fylder hele bredden (før blev det klemt ind i en smal kolonne), ny topbjælke med menuknap, der åbner sidemenuen, og rettelser af brede elementer (tal på begivenheder, kategorier, statistik). Testet i 390 px bredde på alle skærme.
 - **0.6.0** (fase 6): Oversigter med gruppering, felter med flere værdier, to sorteringsniveauer, filtre, gemte visninger og URL-tilstand; masseredigering med konsekvensvisning; import af CSV/Excel med gennemsyn; eksport til Excel, CSV og JSON; dubletter og sammenlægning af personer og bands; statistik; samlet papirkurv med endelig sletning; datakvalitet; fuld backup (JSON og ZIP med billeder) og gendannelse; daglig oprydning (revisionslog efter 24 måneder, udløbne sessioner). Migration 0004 (gemte visninger, `merged_into`). Rettelse: tosøjlede administrationsskærme fylder nu hele bredden på mobil.
 - **0.5.0** (fase 5): preview-API med whitelist-serializere (fotoindeks/v1/preview), preview-sider og adgangskontrol, fælles adgangskode, invitationer og sessioner, "Vis som preview" med skjulte poster og årsag, sitemap og robots.txt, skærmen Brugere og adgang, og temaet fotoindeks-tema. Billeder tæller udadtil kun, når også deltagelsen er synlig.
 - **0.4.0** (fase 4): beskyttet billedlagring og `/fi-billede/`, metadata fjernes, billedgrænse i lag med låsning, markeringer, genbrug, rækkefølge, primære billeder, billedhåndtering i admin, arkivlinks (gemt én gang), trin 3–4 i Registrér koncert, lukning af medie-API, brugerliste, forfattersider og feeds.

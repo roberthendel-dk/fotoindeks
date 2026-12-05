@@ -2,7 +2,9 @@
 html, body { height: 100%; }
 body { overflow: hidden; }
 .app[aria-busy="true"]::after { content: "Indlæser …"; position: fixed; inset: 0; display: grid; place-items: center; color: var(--ink-3); }
-.app.two .col.main, .app .col { height: 100vh; }
+.app.two .col.main, .app .col { height: 100vh; height: 100dvh; }
+.app { height: 100dvh; }
+.mtop, .side-scrim { display: none; }
 .col.list-col { min-width: 0; }
 .nav a { cursor: pointer; }
 .side-foot a { color: var(--side-ink-2); }
@@ -85,11 +87,34 @@ dialog.fi-dialog .d-f { padding: 12px 20px; border-top: 1px solid var(--line); d
 
 /* Smalle skærme: oversigt og detaljer som to skærme */
 @media (max-width: 860px) {
-  .app, .app.two { grid-template-columns: 1fr; }
+  .app, .app.two { grid-template-columns: minmax(0, 1fr); grid-template-rows: 48px minmax(0, 1fr); }
+  .app > .mtop { grid-row: 1; }
+  .app > :not(.mtop):not(.side):not(.side-scrim) { grid-row: 2; grid-column: 1; min-width: 0; }
+  .app .col, .app.two .col.main { height: calc(100dvh - 48px); }
+  .mtop { display: flex; align-items: center; gap: 10px; padding: 0 12px 0 4px; background: var(--side-bg); color: var(--side-ink); border-bottom: 1px solid var(--side-line); position: relative; z-index: 3; }
+  .mtop b { font: 600 15px var(--sans); }
+  .mtop-brand { margin-left: auto; font-size: 12px; opacity: .65; }
+  .mtop-btn { all: unset; display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; border-radius: 8px; }
+  .mtop-btn:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+  .mtop-btn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; }
+  .app .side { display: flex; position: fixed; z-index: 20; top: 0; bottom: 0; left: 0; width: min(280px, 84vw); transform: translateX(-102%); transition: transform .2s ease; overflow-y: auto; }
+  .app.menu-open .side { transform: none; box-shadow: 0 0 40px rgba(0,0,0,.35); }
+  .app .side .brand span, .app .side .nav a span.l, .app .side .side-foot span { display: revert; }
+  .side-scrim:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 19; background: rgba(20,19,17,.38); }
+  .page-head p { overflow-wrap: anywhere; }
+  .kpis, .kpis-2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .grid3 { grid-template-columns: minmax(0, 1fr) !important; }
+  .grid3 > * { grid-column: auto !important; }
+  .app .side .side-foot .who { display: grid; }
+  .stats-strip { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  #c-new .panel-b { grid-template-columns: minmax(0, 1fr) !important; }
+  .cat-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .cat-row .acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
+  .stats-grid .panel-b, .panel { overflow-x: auto; }
+  .lists-actions select.input { max-width: 100%; }
   .page { padding-left: 16px; padding-right: 16px; }
   .page-head { flex-wrap: wrap; align-items: flex-start; }
   .tbl-wrap { overflow-x: auto; }
-  .app .side { display: none; }
   .app.show-detail .list-col { display: none; }
   .app:not(.show-detail) .col.main.detail { display: none; }
   .mobile-back { display: inline-flex !important; }
@@ -306,3 +331,5 @@ details.menu .menu-b .muted { padding: 4px 8px 2px; font-size: 11.5px; }
   .lists-t th:nth-child(3), .lists-t td:nth-child(3) { display: none; }
 }
 .type-tabs, .tool-tabs { max-width: 100%; overflow-x: auto; }
+
+@media (prefers-reduced-motion: reduce) { .app .side { transition: none; } }

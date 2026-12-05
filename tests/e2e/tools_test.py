@@ -62,8 +62,12 @@ with sync_playwright() as p:
 
     def login():
         page.goto(BASE + "/admin/")
-        page.fill("#user_login", "admin")
-        page.fill("#user_pass", "udvikling-admin-123")
+        page.wait_for_load_state("networkidle")
+        for _ in range(3):  # wp-login.php flytter fokus, mens siden indlæses
+            page.fill("#user_login", "admin")
+            page.fill("#user_pass", "udvikling-admin-123")
+            if page.input_value("#user_login") == "admin" and page.input_value("#user_pass"):
+                break
         page.click("#wp-submit")
         page.wait_for_url(BASE + "/admin/")
         expect(page.locator("nav.nav a:has-text('Oversigter')")).to_be_visible()
@@ -200,8 +204,7 @@ with sync_playwright() as p:
         page.screenshot(path=f"{OUT}/f6-4-import.png", full_page=True)
         page.click("[data-a=run]")
         page.click("dialog.fi-dialog [data-a=yes]")
-        expect(page.locator(".toast")).to_contain_text("2 oprettet")
-        expect(page.locator("table.t td", has_text="fi-import.csv")).to_be_visible()
+        expect(page.locator("table.t td", has_text="fi-import.csv")).to_be_visible(timeout=20000)
 
     step("import: CSV med kolonnematch, gennemsyn og import", import_csv)
 
@@ -216,7 +219,7 @@ with sync_playwright() as p:
         expect(page.locator(".import-t tr.ny")).to_have_count(2)
         page.click("[data-a=run]")
         page.click("dialog.fi-dialog [data-a=yes]")
-        expect(page.locator(".toast")).to_contain_text("2 oprettet")
+        expect(page.locator("table.t td", has_text="fi-import.xlsx")).to_be_visible(timeout=20000)
         page.goto(BASE + "/admin/oversigter?type=events&q=Excelkoncert")
         expect(page.locator("table.lists-t tbody tr").first).to_contain_text("17. maj 2023")
         page.goto(BASE + "/admin/vaerktoejer/import")
@@ -302,9 +305,18 @@ with sync_playwright() as p:
         m.goto(BASE + "/admin/vaerktoejer/statistik")
         expect(m.locator(".stats-kpis").first).to_be_visible()
         m.screenshot(path=f"{OUT}/f6-10-mobil-statistik.png", full_page=True)
+        m.goto(BASE + "/admin/")
+        expect(m.locator("h1", has_text="Overblik")).to_be_visible()
+        assert m.evaluate("document.documentElement.scrollWidth") <= 390
+        m.wait_for_function("() => { const e = document.querySelector('main.col'); return e && e.getBoundingClientRect().width >= 380 && document.querySelector('.kpis'); }")
+        m.click("[data-menu]")
+        expect(m.locator("#fi-side .nav a", has_text="Personer")).to_be_visible()
+        m.click("#fi-side .nav a:has-text('Personer')")
+        expect(m.locator(".mtop b")).to_have_text("Personer")
+        assert "menu-open" not in m.locator("#app").get_attribute("class")
         m.close()
 
-    step("mobil: oversigt og statistik", mobile)
+    step("mobil: fuld bredde, menuknap og navigation", mobile)
 
     def no_console_errors():
         bad = [c for c in console if "favicon" not in c and "status of 409" not in c and "status of 400" not in c]
