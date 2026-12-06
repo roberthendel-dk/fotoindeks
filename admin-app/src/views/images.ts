@@ -286,6 +286,7 @@ export async function editImage(uid: string): Promise<boolean> {
   const persons = new Map(img.persons.map((p) => [p.uid, p.name]));
   const bands = new Map(img.bands.map((b) => [b.uid, b.name]));
   let link: { uid: string; title: string } | null = img.archive_link ? { uid: img.archive_link.uid, title: img.archive_link.title } : null;
+  let linkUrl = img.archive_link?.url ?? '';
   let trashed = false;
   const chips = () => [...[...persons].map(([u, n]) => `<span class="chip">${esc(n)} <button type="button" data-rm-p="${esc(u)}" aria-label="Fjern ${esc(n)}">×</button></span>`), ...[...bands].map(([u, n]) => `<span class="chip"><b>${esc(n)}</b> <span class="muted">band</span> <button type="button" data-rm-b="${esc(u)}" aria-label="Fjern ${esc(n)}">×</button></span>`)].join('') + '<button type="button" class="chip add" data-add-tag>+ Markér</button>';
   const ok = await formDialog('Billede', `
@@ -296,11 +297,22 @@ export async function editImage(uid: string): Promise<boolean> {
       ${dateInputs('date', img.date, 'Dato (tom = begivenhedens)')}
       <div class="field"><label>Synlighed</label>${visSelect('visibility', img.visibility)}${img.effective !== img.visibility ? ` <span class="muted" style="font-size:12px">Gælder: ${esc(VIS_LABEL[img.effective].toLowerCase())} (begivenheden er strengere)</span>` : ''}</div>
       <div class="field"><label for="ie-tags">Tags</label><input class="input" id="ie-tags" name="tags" value="${esc(img.tags.join(', '))}" placeholder="Adskil med komma"></div>
-      <div class="field"><label>Link til originalen</label><div style="display:flex;gap:6px;align-items:center"><span id="ie-link">${link ? `<b>${esc(link.title)}</b>` : '<span class="muted">Intet</span>'}</span><button type="button" class="btn sm" id="ie-link-pick">Vælg …</button><button type="button" class="btn sm ghost" id="ie-link-clear">Fjern</button></div></div>
+      <div class="field"><label for="ie-url">Link til originalen (fx i Jottacloud)</label>
+        <div class="link-inline"><input class="input" id="ie-url" name="link_url" type="url" inputmode="url" autocomplete="off" value="${esc(img.archive_link?.url ?? '')}" placeholder="https://www.jottacloud.com/s/…">
+          <a class="btn sm ghost" id="ie-open" href="${esc(img.archive_link?.url ?? '#')}" target="_blank" rel="noopener noreferrer" ${img.archive_link ? '' : 'hidden'}>Åbn ↗</a>
+          <button type="button" class="btn sm" id="ie-link-pick">Vælg eksisterende …</button></div>
+        <div class="hint" id="ie-link-hint">${img.archive_link ? `Arkivlink: <b>${esc(img.archive_link.title)}</b>. Indsætter du en anden adresse, får billedet sit eget link – andre billeder med samme link ændres ikke.` : 'Indsæt adressen på netop dette billede (eller albummet), fx et delingslink fra Jottacloud. Tom = intet link.'}</div></div>
       <div class="field"><label for="ie-notes">Interne noter</label><input class="input" id="ie-notes" name="notes_internal" value="${esc(img.notes_internal ?? '')}"></div>
       <p style="margin:0"><a class="btn sm ghost" href="${esc(abs(img.url.fuld))}" target="_blank" rel="noopener">Åbn i fuld størrelse</a> <button type="button" class="btn sm ghost" id="ie-trash">Læg i papirkurv</button></p>
     </div></div>`, 'Gem', async (form) => {
     if (trashed) return;
+    // Link: uændret adresse beholder linket; en ny adresse giver billedet sit eget link (en kendt adresse genbruges).
+    const url = val(form, 'link_url').trim();
+    if (!url) link = null;
+    else if (url !== linkUrl) {
+      const l = await api<ArchiveLink & { existing: boolean }>('/archive-links', { method: 'POST', body: { url, title: val(form, 'caption') || `${img.event?.name ?? 'Billede'} – enkelt billede`, link_type: 'billede', visibility: val(form, 'visibility') } });
+      link = { uid: l.uid, title: l.title };
+    }
     await api('/images/' + uid, { method: 'PUT', body: { caption: val(form, 'caption'), date: readDate(form, 'date'), visibility: val(form, 'visibility'), tags: splitList(val(form, 'tags')), notes_internal: val(form, 'notes_internal'), persons: [...persons.keys()], bands: [...bands.keys()], archive_link: link?.uid ?? null } });
   }, {
     wide: true,
@@ -320,8 +332,28 @@ export async function editImage(uid: string): Promise<boolean> {
         }
         box.innerHTML = chips();
       });
-      ($('#ie-link-pick', form) as HTMLElement).addEventListener('click', () => void chooseLink().then((l) => { if (l) { link = l; ($('#ie-link', form) as HTMLElement).innerHTML = `<b>${esc(l.title)}</b>`; } }));
-      ($('#ie-link-clear', form) as HTMLElement).addEventListener('click', () => { link = null; ($('#ie-link', form) as HTMLElement).innerHTML = '<span class="muted">Intet</span>'; });
+      const urlIn = $('#ie-url', form) as HTMLInputElement;
+      const open = $('#ie-open', form) as HTMLAnchorElement;
+      const hint = $('#ie-link-hint', form) as HTMLElement;
+      const syncOpen = () => { const ok = /^https?:\/\/\S+$/i.test(urlIn.value.trim()); open.hidden = !ok; if (ok) open.href = urlIn.value.trim(); };
+      urlIn.addEventListener('input', () => {
+        syncOpen();
+        const v = urlIn.value.trim();
+        if (!v) { hint.textContent = 'Billedet gemmes uden link.'; return; }
+        if (v === linkUrl) return;
+        void api<{ link: ArchiveLink | null }>('/archive-links/check', { query: { url: v } }).then((r) => {
+          hint.innerHTML = r.link ? `Adressen findes allerede som <b>${esc(r.link.title)}</b> og genbruges.` : 'Der oprettes et nyt arkivlink til dette billede, når du gemmer.';
+        }).catch(() => undefined);
+      });
+      ($('#ie-link-pick', form) as HTMLElement).addEventListener('click', () => void pickEntity(['archive_link'], 'Vælg arkivlink').then(async (p) => {
+        if (!p?.uid) return;
+        const l = await api<ArchiveLink>('/archive-links/' + p.uid);
+        link = { uid: l.uid, title: l.title };
+        linkUrl = l.url;
+        urlIn.value = l.url;
+        syncOpen();
+        hint.innerHTML = `Arkivlink: <b>${esc(l.title)}</b>.`;
+      }));
       ($('#ie-trash', form) as HTMLElement).addEventListener('click', () => void (async () => {
         if (!(await confirmDialog('Læg billedet i papirkurven?', 'Billedet fjernes fra alle profiler, men kan gendannes. Filen slettes ikke.', 'Læg i papirkurv', true))) return;
         await api('/images/' + uid, { method: 'DELETE' });

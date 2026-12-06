@@ -92,6 +92,23 @@ wp_set_current_user(0);
 check('adgang: mediebiblioteket i Fotoindeks kræver administrator', rest('GET', '/media-library')[0] === 401 && rest('POST', '/media-library/import', ['attachment' => $c, 'data' => []])[0] === 401);
 wp_set_current_user($me);
 
+// ------------------------------------------------------------ Eget link til originalen pr. billede
+Settings::update(['public_part_enabled' => true]);
+rest('PUT', '/events/' . $ev['uid'], ['visibility' => 'offentlig']);
+rest('PUT', '/persons/' . $pe['uid'], ['visibility' => 'offentlig']);
+rest('POST', "/events/{$ev['uid']}/persons", ['person' => $pe['uid'], 'participation' => 'individuel', 'visibility' => 'offentlig']);
+[$st, $lnk] = rest('POST', '/archive-links', ['url' => 'https://www.jottacloud.com/s/fiktivt-enkeltbillede-123', 'title' => 'Enkelt billede', 'link_type' => 'billede', 'visibility' => 'godkendte']);
+[$st2, $upd] = rest('PUT', '/images/' . $img['uid'], ['archive_link' => $lnk['uid'], 'visibility' => 'offentlig']);
+check('billedlink: et billede kan få sit eget link til originalen', $st === 201 && $st2 === 200 && ($upd['archive_link']['url'] ?? '') === 'https://www.jottacloud.com/s/fiktivt-enkeltbillede-123', "{$st}/{$st2}");
+$slug = (string) $wpdb->get_var($wpdb->prepare("SELECT slug FROM {$P}persons WHERE uid = %s", $pe['uid']));
+$json = static fn(string $persp): string => (string) wp_json_encode(\Fotoindeks\Preview\Preview::person($slug, $persp));
+check('billedlink: godkendte ser "kun godkendte"-linket ved billedet, offentligheden gør ikke', str_contains($json('gk'), 'fiktivt-enkeltbillede-123') && !str_contains($json('pub'), 'fiktivt-enkeltbillede-123') && str_contains($json('pub'), '"src"'));
+rest('PUT', '/archive-links/' . $lnk['uid'], ['visibility' => 'offentlig']);
+check('billedlink: et offentligt link vises også offentligt', str_contains($json('pub'), 'fiktivt-enkeltbillede-123'));
+rest('PUT', '/events/' . $ev['uid'], ['visibility' => 'ikke_offentlig']);
+check('billedlink: billedet og linket forsvinder, når begivenheden er ikke-offentlig', !str_contains($json('pub'), 'fiktivt-enkeltbillede-123') && !str_contains($json('gk'), 'fiktivt-enkeltbillede-123'));
+Settings::update(['public_part_enabled' => false]);
+
 // Oprydning
 foreach ([$a, $c, $d, $gifId] as $id) {
     wp_delete_attachment($id, true);

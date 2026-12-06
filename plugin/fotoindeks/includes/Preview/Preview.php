@@ -33,7 +33,7 @@ final class Preview
         'role', 'items', 'total', 'page', 'pages', 'year', 'date', 'location', 'with', 'more', 'links', 'title', 'link_type', 'w', 'h',
         'alt', 'src', 'large', 'genre', 'founded', 'dissolved', 'members', 'former', 'event_type', 'series', 'organizer', 'persons',
         'participation', 'others', 'years', 'letters', 'perspective', 'contact', 'email', 'phone', 'web', 'intro', 'counts', 'individual',
-        'results', 'query', 'categories_all', 'groups', 'host', 'list', 'person', 'band', 'event', 'photo_years', 'id_hint',
+        'original', 'results', 'query', 'categories_all', 'groups', 'host', 'list', 'person', 'band', 'event', 'photo_years', 'id_hint',
     ];
 
     private const STATUS_LABEL = [
@@ -84,6 +84,14 @@ final class Preview
             'w' => (int) ($meta['width'] ?? 0), 'h' => (int) ($meta['height'] ?? 0),
             'alt' => $alt,
         ];
+    }
+
+    /** Billedets eget link til originalen (fx Jottacloud), hvis linket er synligt i perspektivet. Billedet selv er allerede tjekket. */
+    private static function original(string $uid, string $p): array
+    {
+        global $wpdb;
+        $url = $wpdb->get_var($wpdb->prepare('SELECT a.url FROM ' . Db::t('images') . ' i JOIN ' . Db::t('archive_links') . ' a ON a.id = i.archive_link_id AND a.deleted_at IS NULL AND a.visibility IN ' . self::in($p) . ' WHERE i.uid = %s', $uid));
+        return is_string($url) && preg_match('#^https?://#i', $url) ? ['original' => $url] : [];
     }
 
     /** SQL-betingelse for et synligt billede (billede, fotografering og begivenhed) – alias i, s, e. */
@@ -402,7 +410,7 @@ final class Preview
         $vis = self::imageVisibleSql($p);
         $ev = $eventId === null ? 'i.event_id IS NULL' : 'i.event_id = ' . (int) $eventId;
         $rows = $wpdb->get_results($wpdb->prepare('SELECT i.uid, i.attachment_id, i.caption, i.visibility FROM ' . Db::t($t) . ' x JOIN ' . Db::t('images') . " i ON i.id = x.image_id WHERE x.{$fk} = %d AND {$ev} AND {$vis} ORDER BY x.sort_order, i.id", $id), ARRAY_A) ?: [];
-        return array_map(static fn(array $r): array => self::img($r['uid'], (int) $r['attachment_id'], $r['caption'] ?: $alt) + ['gk_only' => self::gkOnly($p, $r['visibility'])], $rows);
+        return array_map(static fn(array $r): array => self::img($r['uid'], (int) $r['attachment_id'], $r['caption'] ?: $alt) + self::original($r['uid'], $p) + ['gk_only' => self::gkOnly($p, $r['visibility'])], $rows);
     }
 
     /** Synlige arkivlinks på en profil: linket, profilen og linkets begivenhed skal alle være synlige. */
@@ -596,7 +604,7 @@ final class Preview
                 $wpdb->get_col($wpdb->prepare('SELECT b.name FROM ' . Db::t('image_bands') . ' x JOIN ' . Db::t('bands') . " b ON b.id = x.band_id AND b.deleted_at IS NULL AND b.visibility IN {$in} JOIN " . Db::t('event_bands') . " eb ON eb.band_id = b.id AND eb.event_id = %d AND eb.visibility IN {$in} WHERE x.image_id = %d", $id, (int) $r['id'])) ?: [],
                 $wpdb->get_col($wpdb->prepare('SELECT p.display_name FROM ' . Db::t('image_persons') . ' x JOIN ' . Db::t('persons') . " p ON p.id = x.person_id AND p.deleted_at IS NULL AND p.visibility IN {$in} JOIN " . Db::t('event_persons') . " ep ON ep.person_id = p.id AND ep.event_id = %d AND ep.visibility IN {$in} WHERE x.image_id = %d", $id, (int) $r['id'])) ?: []
             );
-            $images[] = self::img($r['uid'], (int) $r['attachment_id'], $r['caption'] ?: trim(implode(', ', $names) . ', ' . $e['name'], ', ')) + ['with' => $names, 'gk_only' => self::gkOnly($p, $r['visibility'], $e['visibility'])];
+            $images[] = self::img($r['uid'], (int) $r['attachment_id'], $r['caption'] ?: trim(implode(', ', $names) . ', ' . $e['name'], ', ')) + self::original($r['uid'], $p) + ['with' => $names, 'gk_only' => self::gkOnly($p, $r['visibility'], $e['visibility'])];
         }
         $others = [];
         if ($seriesVisible) {

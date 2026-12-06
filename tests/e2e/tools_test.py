@@ -361,6 +361,30 @@ with sync_playwright() as p:
 
     step("billeder hentes fra mediebiblioteket ind via begivenhedens “+ Tilføj billeder”", media_library_event)
 
+    def image_link():
+        page.goto(BASE + "/admin/begivenheder")
+        page.locator("ul.list li[data-uid]", has_text="Nordlys Festival 2025").first.click()
+        page.locator(".gallery .gitem").first.click()
+        dlg = page.locator("dialog.fi-dialog")
+        url = dlg.locator("#ie-url")
+        expect(url).to_be_visible()
+        url.fill("https://www.jottacloud.com/s/fiktivt-e2e-billede")
+        expect(dlg.locator("#ie-open")).to_be_visible()
+        expect(dlg.locator("#ie-link-hint")).to_contain_text("nyt arkivlink")
+        page.screenshot(path=f"{OUT}/f9-billedlink.png")
+        dlg.locator("button[type=submit]").click()
+        expect(page.locator("dialog.fi-dialog")).to_have_count(0)
+        page.locator(".gallery .gitem").first.click()
+        expect(page.locator("dialog.fi-dialog #ie-url")).to_have_value("https://www.jottacloud.com/s/fiktivt-e2e-billede")
+        expect(page.locator("dialog.fi-dialog #ie-link-hint")).to_contain_text("Arkivlink")
+        page.locator("dialog.fi-dialog #ie-url").fill("")
+        page.locator("dialog.fi-dialog button[type=submit]").click()
+        page.locator(".gallery .gitem").first.click()
+        expect(page.locator("dialog.fi-dialog #ie-url")).to_have_value("")
+        page.locator("dialog.fi-dialog [data-a=no]").click()
+
+    step("billede: eget link til originalen kan indsættes, gemmes og fjernes", image_link)
+
     def system_check():
         page.goto(BASE + "/admin/vaerktoejer/system")
         expect(page.locator(".sys-t").first).to_be_visible()

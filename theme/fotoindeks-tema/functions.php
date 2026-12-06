@@ -67,7 +67,12 @@ function fi_img(?array $img, string $class = '', bool $large = false, string $lo
 /** Billede i et link til den store version. */
 function fi_figure(array $img): string
 {
-    return '<a class="shot" href="' . esc_url($img['large']) . '">' . fi_img($img, '') . '</a>';
+    $shot = '<a class="shot" href="' . esc_url($img['large']) . '">' . fi_img($img, '') . '</a>';
+    if (empty($img['original'])) {
+        return $shot;
+    }
+    // Eget link til originalen (fx Jottacloud) – kun når linket er synligt for den, der ser siden.
+    return '<span class="shot-w">' . $shot . fi_ext((string) $img['original'], 'Original ↗', 'shot-orig') . '</span>';
 }
 
 /** Ekstern link (arkivlinks): altid ny fane og uden at sende Fotoindeks' adresse videre. */

@@ -760,3 +760,6 @@ details.menu .menu-b .muted { padding: 4px 8px 2px; font-size: 11.5px; }
 .lib-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lib-meta { font: 11px var(--mono); }
 .lib-more { text-align: center; margin-top: 8px; }
+.link-inline { display: flex; gap: 6px; align-items: center; }
+.link-inline .input { flex: 1; min-width: 0; }
+@media (max-width: 560px) { .link-inline { flex-wrap: wrap; } .link-inline .input { flex-basis: 100%; } }
