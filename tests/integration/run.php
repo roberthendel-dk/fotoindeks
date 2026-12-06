@@ -231,6 +231,10 @@ require __DIR__ . '/preview.php';
 wp_set_current_user($fiadmin);
 require __DIR__ . '/tools.php';
 
+// ------------------------------------------------------------ Mediebiblioteket
+wp_set_current_user($fiadmin);
+require __DIR__ . '/media_library.php';
+
 // ------------------------------------------------------------ Fase 7: sikkerhed
 require __DIR__ . '/security.php';
 

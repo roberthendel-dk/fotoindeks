@@ -340,6 +340,14 @@ export function uploadImage(file: File, data: Record<string, unknown>, onProgres
   });
 }
 
+/** Et billede fra WordPress' mediebibliotek, der kan hentes ind i Fotoindeks. */
+export interface LibraryItem { id: number; title: string; filename: string; thumb: string | null; width: number; height: number; date: string; imported: number }
+
+/** Kopierer et billede fra mediebiblioteket ind som Fotoindeks-billede (samme data som en upload). */
+export async function importLibraryImage(id: number, data: Record<string, unknown>, deleteOriginal = false): Promise<{ image: Image; original_deleted: boolean; original_kept: string | null }> {
+  return api('/media-library/import', { method: 'POST', body: { attachment: id, data, delete_original: deleteOriginal } });
+}
+
 // ---- Fase 6: oversigter og værktøjer
 
 export type OverviewType = 'persons' | 'bands' | 'organizations' | 'events' | 'images';

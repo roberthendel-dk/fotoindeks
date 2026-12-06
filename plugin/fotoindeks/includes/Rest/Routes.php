@@ -192,6 +192,11 @@ final class Routes
             $data = json_decode((string) $q->get_param('data'), true);
             return new WP_REST_Response(Images::create((string) $file['tmp_name'], (string) $file['name'], is_array($data) ? $data : []), 201);
         });
+        $r('/media-library', 'GET', static fn(WP_REST_Request $q): array => \Fotoindeks\Media\Library::list($q->get_query_params()));
+        $r('/media-library/import', 'POST', static function (WP_REST_Request $q): WP_REST_Response {
+            $b = self::body($q);
+            return new WP_REST_Response(\Fotoindeks\Media\Library::import((int) ($b['attachment'] ?? 0), (array) ($b['data'] ?? []), !empty($b['delete_original'])), 201);
+        });
         $r('/images/batch', 'POST', static function (WP_REST_Request $q): array {
             $b = self::body($q);
             return ['saved' => Images::batch((array) ($b['items'] ?? []), (array) ($b['common'] ?? []))];

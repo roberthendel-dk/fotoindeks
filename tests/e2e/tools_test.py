@@ -318,6 +318,49 @@ with sync_playwright() as p:
 
     step("mobil: fuld bredde, menuknap og navigation", mobile)
 
+    def media_library():
+        page.goto(BASE + "/admin/begivenheder")
+        page.locator("ul.list li[data-uid]", has_text="Nordlys Festival 2025").first.click()
+        page.locator("[data-row=images]").first.click()
+        dlg = page.locator("dialog.fi-dialog")
+        expect(dlg.locator("#im-lib")).to_be_visible()
+        before = dlg.locator("#im-grid .itile").count()
+        dlg.locator("#im-lib").click()
+        pick = page.locator("dialog.fi-dialog").last
+        expect(pick.locator(".lib-item", has_text="Arkiv – backstage")).to_be_visible()
+        pick.locator(".lib-item", has_text="Arkiv – backstage").locator("input").check()
+        pick.locator(".lib-item", has_text="Arkiv – publikum").locator("input").check()
+        expect(pick.locator("button[type=submit]")).to_have_text("Tilføj 2 billeder")
+        page.screenshot(path=f"{OUT}/f8-mediebibliotek.png")
+        pick.locator("button[type=submit]").click()
+        expect(dlg.locator("#im-grid .itile")).to_have_count(before + 2, timeout=20000)
+        dlg.locator("button[type=submit]").click()
+        expect(page.locator(".toast").last).to_be_visible()
+        page.locator("[data-row=images]").first.click()
+        page.locator("dialog.fi-dialog #im-lib").click()
+        expect(page.locator("dialog.fi-dialog").last.locator(".lib-item", has_text="Arkiv – backstage")).to_contain_text("hentet ind før")
+        page.locator("dialog.fi-dialog").last.locator("[data-a=no]").click()
+        page.locator("dialog.fi-dialog").last.locator("[data-a=no]").click()
+
+    step("billeder hentes fra mediebiblioteket ind via en deltagers billeder", media_library)
+
+    def media_library_event():
+        page.goto(BASE + "/admin/begivenheder")
+        page.locator("ul.list li[data-uid]", has_text="Nordlys Festival 2025").first.click()
+        count = int(page.locator("h2", has_text="Billeder (").inner_text().split("(")[1].rstrip(")"))
+        page.click("[data-act=upload]")
+        dlg = page.locator("dialog.fi-dialog")
+        expect(dlg).to_contain_text("Tilføj billeder til")
+        dlg.locator("#eu-lib").click()
+        pick = page.locator("dialog.fi-dialog").last
+        pick.locator(".lib-item", has_text="Arkiv – scene fra 2019").locator("input").check()
+        pick.locator("button[type=submit]").click()
+        expect(dlg.locator("#eu-lib-sum")).to_contain_text("1 billede valgt")
+        dlg.locator("button[type=submit]").click()
+        expect(page.locator("h2", has_text=f"Billeder ({count + 1})")).to_be_visible(timeout=20000)
+
+    step("billeder hentes fra mediebiblioteket ind via begivenhedens “+ Tilføj billeder”", media_library_event)
+
     def system_check():
         page.goto(BASE + "/admin/vaerktoejer/system")
         expect(page.locator(".sys-t").first).to_be_visible()

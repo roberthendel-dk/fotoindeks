@@ -169,7 +169,7 @@ function renderEvent(e: EventDetail, box: HTMLElement, ctx: Ctx): void {
       ${e.photoshoots.length === 0 ? '<p class="muted" style="margin:4px 0">Ingen underopdeling. Brug “+ Fotografering” til fx en bestemt scene eller en portrætsession under begivenheden.</p>' : e.photoshoots.map((p) => shootPanel(p)).join('')}
     </div>
     <div class="section" id="ev-images">
-      <div class="section-h"><h2>Billeder (${e.images.length})</h2>${e.deleted ? '' : '<button class="btn sm" type="button" data-act="upload">+ Upload billeder</button>'}</div>
+      <div class="section-h"><h2>Billeder (${e.images.length})</h2>${e.deleted ? '' : '<button class="btn sm" type="button" data-act="upload">+ Tilføj billeder</button>'}</div>
       ${eventGallery(e)}
     </div>
     ${linksSection(e.archive_links, e.deleted)}
