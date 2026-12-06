@@ -1,11 +1,11 @@
-# Fotoindeks-tema (version 1.3.0)
+# Fotoindeks-tema (version 1.3.1)
 
 Den eksterne preview-visning af Fotoindeks: arkiv (liste og galleri), bands, begivenheder, person-, band- og begivenhedsprofiler, søgning, kontakt og login.
 
 ## Installation
 
-1. Installér og aktivér først pluginet **Fotoindeks** (`fotoindeks-1.3.0.zip`).
-2. Upload `fotoindeks-tema-1.3.0.zip` under **Udseende → Temaer → Tilføj nyt → Upload tema**, og aktivér.
+1. Installér og aktivér først pluginet **Fotoindeks** (`fotoindeks-1.3.1.zip`).
+2. Upload `fotoindeks-tema-1.3.1.zip` under **Udseende → Temaer → Tilføj nyt → Upload tema**, og aktivér.
 3. Gå til **Indstillinger → Permalinks**, og tryk **Gem** én gang. (Pluginet gør det normalt selv.)
 4. Indstil adgang i Fotoindeks-administrationen under **Brugere og adgang**.
 

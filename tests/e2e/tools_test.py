@@ -385,6 +385,31 @@ with sync_playwright() as p:
 
     step("billede: eget link til originalen kan indsættes, gemmes og fjernes", image_link)
 
+    def preview_original():
+        nonce = page.evaluate("JSON.parse(document.getElementById('fi-config').textContent).nonce")
+        h = {"X-WP-Nonce": nonce, "Content-Type": "application/json"}
+        ev = page.request.get(BASE + "/wp-json/fotoindeks/v1/admin/overviews?type=events&q=Nordlys%20Festival%202025", headers=h).json()["items"][0]
+        det = page.request.get(BASE + f"/wp-json/fotoindeks/v1/admin/events/{ev['uid']}", headers=h).json()
+        img = next(i for i in det["images"] if i["visibility"] == "offentlig")
+        link = page.request.post(BASE + "/wp-json/fotoindeks/v1/admin/archive-links", headers=h, data=json.dumps({"url": "https://www.jottacloud.com/s/fiktiv-original-e2e", "title": "Original e2e", "link_type": "billede", "visibility": "offentlig"})).json()
+        r = page.request.put(BASE + f"/wp-json/fotoindeks/v1/admin/images/{img['uid']}", headers=h, data=json.dumps({"archive_link": link["uid"]}))
+        assert r.status == 200, r.status
+        anon = browser.new_context(viewport={"width": 1200, "height": 900})
+        ap = anon.new_page()
+        ap.goto(BASE + "/begivenhed/nordlys-festival-2025/")
+        a = ap.locator("a.shot.has-orig").first
+        expect(a).to_have_attribute("href", "https://www.jottacloud.com/s/fiktiv-original-e2e")
+        expect(a).to_have_attribute("target", "_blank")
+        assert ap.locator("a[href*='/fi-billede/']").count() == 0, "billeder må ikke linke til WordPress-udgaven"
+        assert ap.locator("span.shot").count() > 0
+        with ap.expect_popup() as pop:
+            a.click()
+        assert pop.value is not None  # ny fane (udviklingsmiljøet har ikke internet, så selve Jottacloud-siden indlæses ikke)
+        assert ap.url.endswith("/begivenhed/nordlys-festival-2025/"), ap.url
+        anon.close()
+
+    step("preview: billedet åbner originalen i Jottacloud i ny fane – aldrig WordPress-udgaven", preview_original)
+
     def default_visibility():
         page.goto(BASE + "/admin/adgang")
         seg = page.locator(".field", has_text="Synlighed for nye registreringer")

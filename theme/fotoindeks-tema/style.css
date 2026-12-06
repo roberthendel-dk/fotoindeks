@@ -2,7 +2,7 @@
 Theme Name: Fotoindeks-tema
 Theme URI: https://github.com/roberthendel-dk/fotoindeks
 Description: Den eksterne preview-visning af Fotoindeks: arkiv, galleri, profiler, kontakt og login. Kræver Fotoindeks-pluginet. Temaet læser aldrig databasen direkte.
-Version: 1.3.0
+Version: 1.3.1
 Requires at least: 6.8
 Requires PHP: 8.2
 Author: Robert Hendel
@@ -144,12 +144,13 @@ h1, h2 { margin: 0; }
 .tl h2 { font: 600 20px/1.3 var(--sans); letter-spacing: -.01em; }
 .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-top: 14px; }
 .shots.big { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); margin: 26px 0; }
-.shot { display: block; border-radius: 10px; overflow: hidden; background: var(--ph); aspect-ratio: 3 / 2; }
+.shot { position: relative; display: block; border-radius: 10px; overflow: hidden; background: var(--ph); aspect-ratio: 3 / 2; }
+span.shot img { cursor: default; }
 .shot img { width: 100%; height: 100%; object-fit: cover; transition: transform .2s; }
-.shot:hover img { transform: scale(1.02); }
-.shot-w { position: relative; display: block; }
+.shot.has-orig:hover img { transform: scale(1.02); }
+.shot.has-orig:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .shot-orig { position: absolute; right: 8px; bottom: 8px; padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; text-decoration: none; color: #fff; background: rgba(15, 15, 18, .72); backdrop-filter: blur(4px); }
-.shot-orig:hover, .shot-orig:focus-visible { background: rgba(15, 15, 18, .9); }
+.shot.has-orig:hover .shot-orig { background: rgba(15, 15, 18, .9); }
 .more summary { cursor: pointer; color: var(--ink-2); margin-top: 10px; font-size: 13.5px; }
 
 .members { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; padding: 24px 0; border-bottom: 1px solid var(--line); }

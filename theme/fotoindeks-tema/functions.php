@@ -67,12 +67,14 @@ function fi_img(?array $img, string $class = '', bool $large = false, string $lo
 /** Billede i et link til den store version. */
 function fi_figure(array $img): string
 {
-    $shot = '<a class="shot" href="' . esc_url($img['large']) . '">' . fi_img($img, '') . '</a>';
-    if (empty($img['original'])) {
-        return $shot;
+    // Med eget link: billedet åbner originalen (fx i Jottacloud) i en ny fane.
+    // Uden link kan billedet ikke klikkes – den store udgave på WordPress åbnes aldrig.
+    if (!empty($img['original'])) {
+        $label = 'Åbn originalen' . (!empty($img['alt']) ? ': ' . $img['alt'] : '') . ' (åbner i ny fane)';
+        return '<a class="shot has-orig" href="' . esc_url((string) $img['original'], ['http', 'https']) . '" target="_blank" rel="noopener noreferrer" aria-label="' . esc_attr($label) . '">'
+            . fi_img($img, '') . '<span class="shot-orig" aria-hidden="true">Original ↗</span></a>';
     }
-    // Eget link til originalen (fx Jottacloud) – kun når linket er synligt for den, der ser siden.
-    return '<span class="shot-w">' . $shot . fi_ext((string) $img['original'], 'Original ↗', 'shot-orig') . '</span>';
+    return '<span class="shot">' . fi_img($img, '') . '</span>';
 }
 
 /** Ekstern link (arkivlinks): altid ny fane og uden at sende Fotoindeks' adresse videre. */
