@@ -1,6 +1,6 @@
 // Brugere og adgang: offentlig del, adgangsmåder, fælles adgangskode, loginvarighed, indeksering,
 // kontakt, adgangsgrupper, brugere med egen kode, invitationer og "Vis som preview".
-import { api, config } from '../api.js';
+import { can, api, config } from '../api.js';
 import { $, esc, fmtDateTime, fmtNum } from '../util.js';
 import { confirmDialog, toast } from '../ui.js';
 import { forgetGroups } from '../share.js';
@@ -8,12 +8,15 @@ import { checked, formDialog, seg, segValue, val, visSelect, bindSeg } from '../
 
 interface Invitation { uid: string; label: string; email: string | null; max_uses: number | null; use_count: number; expires_at: string | null; revoked_at: string | null; last_used_at: string | null; created_at: string; state: 'aktiv' | 'udløbet' | 'tilbagekaldt' | 'opbrugt'; sessions: number; group: string | null; group_name: string | null }
 export interface Group { uid: string; name: string; description: string | null; has_password: boolean; email_domains: string[]; shared: Partial<Record<'person' | 'band' | 'organization' | 'event' | 'archive_link', number>>; users: number; sessions: number }
-interface User { id: number; name: string; email: string; login: string; group: string | null; group_name: string | null; last_login: string | null }
+type AccessLevel = 'preview' | 'laeser' | 'redaktoer' | 'tilpasset';
+interface User { id: number; name: string; email: string; login: string; access: AccessLevel; rights: string[]; login_method: 'kode' | 'mail'; group: string | null; group_name: string | null; last_login: string | null }
+interface Rights { areas: Record<string, string>; presets: Record<string, string[]> }
+const ACCESS_LABEL: Record<AccessLevel, string> = { preview: 'Kun se siden (preview)', laeser: 'Læser i administrationen', redaktoer: 'Redaktør', tilpasset: 'Tilpasset' };
 interface Overview {
   counts: Record<'offentlig' | 'godkendte' | 'ikke_offentlig', { persons: number; bands: number; events: number; images: number }>;
   password_set: boolean; password_changed: string | null; sessions: number;
   preview_users: { id: number; name: string; email: string }[]; admins: { id: number; name: string; email: string }[];
-  invitations: Invitation[]; groups: Group[]; users: User[]; site: string;
+  invitations: Invitation[]; groups: Group[]; users: User[]; site: string; areas: Record<string, string>; presets: Record<string, string[]>;
   settings: {
     system_name: string; public_part_enabled: boolean; access_password: boolean; access_invitations: boolean; access_preview_role: boolean;
     preview_session_days: number; public_indexing: boolean; preview_intro: string; default_visibility: 'ikke_offentlig' | 'godkendte' | 'offentlig'; images_default_limit: number | null; images_shown_per_event: number;
@@ -33,6 +36,10 @@ function counts(c: Overview['counts'][keyof Overview['counts']]): string {
 
 export async function renderAccess(target: HTMLElement): Promise<void> {
   forgetGroups();
+  if (!can('adgang')) {
+    target.innerHTML = '<main class="col main"><div class="detail-empty"><div><b>Ingen adgang</b><span class="muted">Du har ikke rettighed til brugere og adgang. Spørg administratoren.</span></div></div></main>';
+    return;
+  }
   const o = await api<Overview>('/access');
   const s = o.settings;
   const days = [30, 7, 1].includes(s.preview_session_days) ? String(s.preview_session_days) : 'andet';
@@ -56,7 +63,8 @@ export async function renderAccess(target: HTMLElement): Promise<void> {
       <td class="r" style="white-space:nowrap">${asLink(o.site, 'grp:' + g.uid, 'Vis som', 'btn sm ghost')}<button class="btn sm ghost" type="button" data-grp="shares">Se delt</button><button class="btn sm ghost" type="button" data-grp="edit">Ret</button><button class="btn sm ghost" type="button" data-grp="delete">Slet</button></td></tr>`;
   const userRow = (u: User) => `<tr data-id="${u.id}">
       <td><b>${esc(u.name)}</b><div class="muted" style="font-size:12px">${esc(u.email)}</div></td>
-      <td>${u.group_name ? `Gruppe: ${esc(u.group_name)}` : 'Alle godkendte'}</td>
+      <td>${u.access === 'preview' ? (u.group_name ? `Preview, gruppe: ${esc(u.group_name)}` : 'Preview, alle godkendte') : `<b>${esc(ACCESS_LABEL[u.access])}</b><div class="muted" style="font-size:12px">${u.rights.length ? esc(u.rights.map((r) => shortArea(r)).join(', ')) : 'Kan se alt, men ikke rette'}</div>`}</td>
+      <td>${u.login_method === 'mail' ? 'Login-link til mail' : 'Kode'}</td>
       <td class="num">${u.last_login ? esc(fmtDateTime(u.last_login)) : '<span class="muted">Aldrig</span>'}</td>
       <td class="r" style="white-space:nowrap"><button class="btn sm ghost" type="button" data-usr="edit">Ret</button><button class="btn sm ghost" type="button" data-usr="delete">Slet</button></td></tr>`;
 
@@ -104,9 +112,9 @@ export async function renderAccess(target: HTMLElement): Promise<void> {
       ${o.groups.length ? `<div class="tbl-wrap"><table class="t" id="acc-grp"><thead><tr><th>Gruppe</th><th>Login</th><th>Delt med gruppen</th><th class="r">Brugere</th><th class="r">Logget ind</th><th></th></tr></thead><tbody>${o.groups.map(grpRow).join('')}</tbody></table></div>` : '<div class="panel-b muted">Ingen grupper endnu. Opret fx “Kollegaer”, og del udvalgte begivenheder, personer og albums med dem.</div>'}
       <div class="panel-b hint">En gruppe ser alt <b>Offentligt</b> plus det <b>Kun godkendte</b>, du deler med den på personens, bandets, organisationens, begivenhedens eller linkets side. <b>Ikke-offentligt</b> ses aldrig af en gruppe. Medlemmer logger ind med gruppens kode, med deres egen bruger, med et login-link til en mail på gruppens domæne eller med en invitation til gruppen.</div></section>
 
-    <section class="panel" style="margin-bottom:16px"><div class="panel-h"><h3>Brugere med egen kode</h3><button class="btn sm primary" type="button" id="acc-unew" ${s.access_preview_role ? '' : 'disabled title="Slå “Brugere med egen kode” til ovenfor"'}>+ Ny bruger</button></div>
-      ${o.users.length ? `<div class="tbl-wrap"><table class="t" id="acc-usr"><thead><tr><th>Navn</th><th>Ser</th><th>Senest logget ind</th><th></th></tr></thead><tbody>${o.users.map(userRow).join('')}</tbody></table></div>` : '<div class="panel-b muted">Ingen brugere endnu.</div>'}
-      <div class="panel-b hint">Brugeren logger ind på login-siden med sin e-mail og sin egen kode. Koden gemmes kun som hash; du kan sætte en ny, men ikke se den.</div></section>
+    <section class="panel" style="margin-bottom:16px"><div class="panel-h"><h3>Brugere</h3><button class="btn sm primary" type="button" id="acc-unew">+ Ny bruger</button></div>
+      ${o.users.length ? `<div class="tbl-wrap"><table class="t" id="acc-usr"><thead><tr><th>Navn</th><th>Rettighed</th><th>Login</th><th>Senest logget ind</th><th></th></tr></thead><tbody>${o.users.map(userRow).join('')}</tbody></table></div>` : '<div class="panel-b muted">Ingen brugere endnu.</div>'}
+      <div class="panel-b hint"><b>Kun se siden</b>: ser preview (en gruppe eller alt “Kun godkendte”) og logger ind på login-siden – med en kode, du laver, eller med et login-link til sin mail. <b>Læser</b>, <b>Redaktør</b> og <b>Tilpasset</b> kommer ind i administrationen på <span class="num">/admin</span> med mail og kode, ser alt (også ikke-offentligt) og kan kun rette i de områder, der er krydset af. Der sendes aldrig mail, når du opretter en bruger – giv selv koden videre. Koden gemmes kun som hash.${s.access_preview_role ? '' : ' <b>Bemærk:</b> “Brugere med egen kode” er slået fra ovenfor, så preview-brugere kan ikke logge ind lige nu.'}</div></section>
 
     <section class="panel" style="margin-bottom:16px"><div class="panel-h"><h3>Invitationer</h3><button class="btn sm primary" type="button" id="acc-new">+ Ny invitation</button></div>
       ${o.invitations.length ? `<div class="tbl-wrap"><table class="t" id="acc-inv"><thead><tr><th>Modtager</th><th>Ser</th><th>Udløber</th><th>Senest brugt</th><th class="r">Besøg</th><th>Status</th><th></th></tr></thead><tbody>${o.invitations.map(invRow).join('')}</tbody></table></div>` : '<div class="panel-b muted">Ingen invitationer endnu.</div>'}
@@ -157,7 +165,7 @@ export async function renderAccess(target: HTMLElement): Promise<void> {
 
   $('#acc-new', target)?.addEventListener('click', () => void newInvitation(target, o.groups));
   $('#acc-gnew', target)?.addEventListener('click', () => void editGroup(target, null));
-  $('#acc-unew', target)?.addEventListener('click', () => void editUser(target, null, o.groups));
+  $('#acc-unew', target)?.addEventListener('click', () => void editUser(target, null, o.groups, o));
   $('#acc-grp', target)?.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('[data-grp]') as HTMLElement | null;
     if (!b) return;
@@ -181,7 +189,7 @@ export async function renderAccess(target: HTMLElement): Promise<void> {
     const u = o.users.find((x) => String(x.id) === (b.closest('tr') as HTMLElement).dataset.id) as User;
     void (async () => {
       try {
-        if (b.dataset.usr === 'edit') await editUser(target, u, o.groups);
+        if (b.dataset.usr === 'edit') await editUser(target, u, o.groups, o);
         if (b.dataset.usr === 'delete') {
           if (!(await confirmDialog(`Slet ${u.name}?`, 'Brugeren bliver logget ud og kan ikke logge ind igen.', 'Slet brugeren', true))) return;
           await api(`/users/${u.id}`, { method: 'DELETE' });
@@ -252,17 +260,71 @@ async function showShares(g: Group): Promise<void> {
   await formDialog(`Delt med ${g.name}`, body || '<p class="muted" style="margin:0">Intet er delt med gruppen endnu. Del fra siden for en person, et band, en organisation, en begivenhed eller et link.</p>', 'Luk', async () => undefined);
 }
 
-async function editUser(target: HTMLElement, u: User | null, groups: Group[]): Promise<void> {
-  const ok = await formDialog(u ? `Ret ${u.name}` : 'Ny bruger med egen kode', `
+function shortArea(a: string): string {
+  return ({ registrere: 'registrere', billeder: 'billeder', arkivlinks: 'arkivlinks', kategorier: 'kategorier', masseredigering: 'masseredigering', dubletter: 'dubletter', import: 'import', eksport: 'eksport/backup', papirkurv: 'slette endeligt', deling: 'deling', adgang: 'adgang' } as Record<string, string>)[a] ?? a;
+}
+
+/** En kode, der er nem at læse op og skrive af (ingen 0/O og 1/l). */
+function makeCode(): string {
+  const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const r = crypto.getRandomValues(new Uint32Array(12));
+  const c = Array.from(r, (n) => abc[n % abc.length]).join('');
+  return `${c.slice(0, 4)}-${c.slice(4, 8)}-${c.slice(8)}`;
+}
+
+async function editUser(target: HTMLElement, u: User | null, groups: Group[], r: Rights): Promise<void> {
+  const level: AccessLevel = u?.access ?? 'preview';
+  const rights = new Set(u?.rights ?? []);
+  const ok = await formDialog(u ? `Ret ${u.name}` : 'Ny bruger', `
     <div class="grid-2"><div class="field"><label for="u-name">Navn *</label><input class="input" id="u-name" name="name" required value="${esc(u?.name ?? '')}"></div>
       <div class="field"><label for="u-mail">E-mail *</label><input class="input" id="u-mail" name="email" type="email" required value="${esc(u?.email ?? '')}"></div></div>
-    <div class="field"><label for="u-pw">${u ? 'Ny kode' : 'Kode *'}</label><input class="input" id="u-pw" name="password" type="password" autocomplete="new-password" minlength="8" ${u ? 'placeholder="Tom = behold den nuværende"' : 'required'}>
-      <div class="hint">Mindst 8 tegn. Giv koden til brugeren selv – den kan ikke vises igen.</div></div>
-    <div class="field"><label for="u-group">Ser</label>${groupSelect('group', groups, u?.group ?? null)}</div>`, u ? 'Gem' : 'Opret bruger', async (f) => {
-    await api(u ? `/users/${u.id}` : '/users', { method: u ? 'PUT' : 'POST', body: { name: val(f, 'name'), email: val(f, 'email'), password: val(f, 'password'), group: val(f, 'group') } });
-  });
+    <div class="field"><label for="u-access">Rettighed</label><select class="input" id="u-access" name="access">
+      ${(Object.keys(ACCESS_LABEL) as AccessLevel[]).map((k) => `<option value="${k}" ${k === level ? 'selected' : ''}>${esc(ACCESS_LABEL[k])}</option>`).join('')}</select></div>
+    <div class="field" data-for="preview"><label for="u-group">Ser i preview</label>${groupSelect('group', groups, u?.group ?? null)}</div>
+    <fieldset class="field" data-for="staff" style="border:0;padding:0;margin:0"><legend style="font-weight:600;margin-bottom:4px">Må rette i</legend>
+      <div class="hint" style="margin-bottom:4px">Brugeren kan altid se alt i administrationen. Kryds af, hvad brugeren også må ændre. Ændrer du krydserne, bliver rettigheden “Tilpasset”.</div>
+      ${Object.entries(r.areas).map(([k, label]) => `<label class="check"><input type="checkbox" name="right" value="${esc(k)}" ${rights.has(k) ? 'checked' : ''}> ${esc(label)}</label>`).join('')}
+      <div class="note warn" data-warn="adgang" hidden>Med “Brugere, adgang …” kan brugeren også give sig selv og andre flere rettigheder.</div></fieldset>
+    <div class="field" data-for="preview"><span style="font-weight:600">Login</span>
+      <label class="check"><input type="radio" name="login" value="kode" ${u?.login_method !== 'mail' ? 'checked' : ''}> Med en kode, som jeg laver og giver videre (der sendes ingen mail)</label>
+      <label class="check"><input type="radio" name="login" value="mail" ${u?.login_method === 'mail' ? 'checked' : ''}> Med login-link: brugeren skriver sin mail på login-siden og får et link (ingen kode)</label></div>
+    <div class="field" data-for="code"><label for="u-pw">${u && u.login_method !== 'mail' ? 'Ny kode' : 'Kode *'}</label>
+      <div style="display:flex;gap:6px"><input class="input" id="u-pw" name="password" type="text" autocomplete="off" spellcheck="false" minlength="8" style="flex:1" ${u && u.login_method !== 'mail' ? 'placeholder="Tom = behold den nuværende"' : ''}><button class="btn" type="button" data-a="code">Lav en kode</button></div>
+      <div class="hint">Mindst 8 tegn. Der sendes ingen mail – giv selv koden til brugeren. Den kan ikke vises igen, når du har gemt.</div></div>`, u ? 'Gem' : 'Opret bruger', async (f) => {
+    const access = val(f, 'access') as AccessLevel;
+    const staff = access !== 'preview';
+    const body: Record<string, unknown> = { name: val(f, 'name'), email: val(f, 'email'), access, password: val(f, 'password') };
+    if (staff) body.rights = Array.from(f.querySelectorAll<HTMLInputElement>('input[name="right"]:checked')).map((i) => i.value);
+    else { body.group = val(f, 'group'); body.login = (f.querySelector('input[name="login"]:checked') as HTMLInputElement | null)?.value ?? 'kode'; }
+    await api(u ? `/users/${u.id}` : '/users', { method: u ? 'PUT' : 'POST', body });
+  }, { onOpen: (f) => {
+    const sel = f.querySelector('#u-access') as HTMLSelectElement;
+    const boxes = Array.from(f.querySelectorAll<HTMLInputElement>('input[name="right"]'));
+    const sync = () => {
+      const staff = sel.value !== 'preview';
+      const mail = !staff && (f.querySelector('input[name="login"]:checked') as HTMLInputElement | null)?.value === 'mail';
+      f.querySelectorAll<HTMLElement>('[data-for="preview"]').forEach((el) => { el.hidden = staff; });
+      f.querySelectorAll<HTMLElement>('[data-for="staff"]').forEach((el) => { el.hidden = !staff; });
+      (f.querySelector('[data-for="code"]') as HTMLElement).hidden = mail;
+      (f.querySelector('[data-warn="adgang"]') as HTMLElement).hidden = !boxes.some((b) => b.value === 'adgang' && b.checked);
+    };
+    sel.addEventListener('change', () => {
+      const preset = r.presets[sel.value];
+      if (preset) boxes.forEach((b) => { b.checked = preset.includes(b.value); });
+      sync();
+    });
+    boxes.forEach((b) => b.addEventListener('change', () => {
+      const chosen = boxes.filter((x) => x.checked).map((x) => x.value).sort().join(',');
+      const match = Object.entries(r.presets).find(([, set]) => [...set].sort().join(',') === chosen);
+      sel.value = match ? match[0] : 'tilpasset';
+      sync();
+    }));
+    f.querySelectorAll('input[name="login"]').forEach((el) => el.addEventListener('change', sync));
+    (f.querySelector('[data-a="code"]') as HTMLButtonElement).addEventListener('click', () => { (f.querySelector('#u-pw') as HTMLInputElement).value = makeCode(); });
+    sync();
+  } });
   if (!ok) return;
-  toast(u ? 'Brugeren er gemt' : 'Brugeren er oprettet');
+  toast(u ? 'Brugeren er gemt' : 'Brugeren er oprettet – der er ikke sendt nogen mail');
   void renderAccess(target);
 }
 

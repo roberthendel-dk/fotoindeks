@@ -1,4 +1,4 @@
-# Fotoindeks – plugin (version 1.4.0)
+# Fotoindeks – plugin (version 1.5.0)
 
 Fotoindeks er et søgbart register over de personer, bands, organisationer og begivenheder, som en fotograf har fotograferet: *Har jeg fotograferet denne person, hvornår, og hvor finder jeg billederne?* Det består af dette WordPress-plugin (data, regler, administration på `/admin` og API'er) og temaet **Fotoindeks-tema** (preview-siderne for offentlige besøgende og godkendte brugere). Originalbillederne bliver i Jottacloud, som der linkes til; i Fotoindeks lægges kun de udvalgte billeder, der skal vises.
 
@@ -10,20 +10,20 @@ Funktioner: personregister med aliaser, kategorier og dubletkontrol · bands, or
 
 Den fulde vejledning til Simply.com (PHP, database, `wp-config.php`, SSL, cron og mail) står i [deployment-simply.md](docs/deployment-simply.md). Kort:
 
-1. Upload `fotoindeks-1.4.0.zip` under **Plugins → Tilføj nyt → Upload plugin** og aktivér.
+1. Upload `fotoindeks-1.5.0.zip` under **Plugins → Tilføj nyt → Upload plugin** og aktivér.
 2. Gå til **Indstillinger → Permalinks**, og tryk **Gem** én gang. Det sikrer, at adresserne `/admin` og `/fi-billede/` virker. Aktiveringen og opdateringer gør det normalt selv.
    Billeder lægges i `wp-content/uploads/fotoindeks/`, som lukkes med en `.htaccess` (Apache, som Simply.com bruger). **Kør efter installation:** åbn adressen på en af filerne i mappen direkte i browseren – den skal give "Forbidden". Svarer den med billedet, er `.htaccess` ikke slået til.
 3. Åbn `https://ditdomæne.dk/admin`. Er du ikke logget ind, sendes du til WordPress-login og derefter tilbage til Fotoindeks.
-4. Installér og aktivér temaet `fotoindeks-tema-1.4.0.zip`.
+4. Installér og aktivér temaet `fotoindeks-tema-1.5.0.zip`.
 5. **Værktøjer → Systemtjek:** alle punkter skal være OK, før siden tages i brug. Tjekket kontrollerer bl.a. PHP- og MySQL-version, dansk sortering, søgeindeks, fremmednøgler, https, at billedfilerne ikke kan hentes direkte, permalinks og cron.
 
 **Krav:** WordPress 6.8+, PHP 8.2+ og MySQL 8.0+ (Simply.com opfylder dem). PHP-udvidelsen `intl` bruges til dansk sortering og fjernelse af accenter. Uden den bruges en reserve.
 
 Ved aktivering oprettes:
-- 48 tabeller med præfikset `wp_fi_` (migrationerne 0001–0005),
+- 48 tabeller med præfikset `wp_fi_` (migrationerne 0001–0006),
 - en daglig oprydning (WP-Cron `fotoindeks_daily`),
 - 43 standardkategorier, 12 begivenhedstyper, 8 organisationstyper og Jottacloud som standardarkivudbyder,
-- rollerne **Fotoindeks-administrator** (fuld adgang til Fotoindeks, ikke til resten af WordPress) og **Preview** (kan se de sider og oplysninger, der er markeret *Kun godkendte*). WordPress-administratorer har også fuld adgang.
+- rollerne **Fotoindeks-administrator** (fuld adgang til Fotoindeks, ikke til resten af WordPress), **Fotoindeks-medarbejder** (Læser, Redaktør eller Tilpasset – se *Brugere og rettigheder*) og **Preview** (kan se de sider og oplysninger, der er markeret *Kun godkendte*). WordPress-administratorer har også fuld adgang.
 
 ## Brug
 
@@ -48,11 +48,13 @@ Ved aktivering oprettes:
 | Markeringer og genbrug | Ét billede kan markeres med mange personer og bands uden ny upload. **Genbrug billede fra begivenheden** tilføjer profilen til et billede, der allerede er uploadet. Mærkaterne viser hver persons/bands antal ved begivenheden, fx "Jonas 5/5", og hvem der er over grænsen. **Gem billeder** gemmer alt samlet – fejler én regel, gemmes ingen af markeringerne. |
 | Rækkefølge og primært billede | Træk billederne, eller brug ← →. Profilen viser de første 5 pr. begivenhed (indstilling), resten under "Vis alle". ★ vælger det primære billede (gul ramme), som også vises i lister og profilhovedet. |
 | Arkivlinks | **Arkivlinks** i menuen, eller **+ Link** på en profil. Indsæt adressen på et Jottacloud-album, en mappe eller et galleri. Samme adresse gemmes kun én gang – findes den, genbruges linket. Ret adressen ét sted, så slår det igennem på alle profiler. Et link kan først slettes, når det ikke bruges nogen steder. Fotoindeks henter aldrig noget fra linket. |
-| Preview (temaet) | Installér og aktivér temaet **Fotoindeks-tema** (`fotoindeks-tema-1.4.0.zip`, se temaets LAESMIG). Forsiden viser arkivet som liste eller galleri; desuden bands, begivenheder, profiler, søgning, kontakt og login. Alt filtreres efter den besøgendes perspektiv. |
+| Preview (temaet) | Installér og aktivér temaet **Fotoindeks-tema** (`fotoindeks-tema-1.5.0.zip`, se temaets LAESMIG). Forsiden viser arkivet som liste eller galleri; desuden bands, begivenheder, profiler, søgning, kontakt og login. Alt filtreres efter den besøgendes perspektiv. |
 | Brugere og adgang | Menupunktet **Brugere og adgang**: offentlig del til/fra (standard fra = hele siden bag login), adgangsmåder (fælles adgangskode, invitationer, rollen Preview), loginvarighed (standard 30 dage), indeksering, kontaktoplysninger med egen synlighed og introtekst. **Skift fælles adgangskode** logger alle ud, der brugte den gamle. **Log alle ud** lukker alle preview-sessioner. |
 | Invitationer | **+ Ny invitation** med modtager, udløb og evt. maks. antal besøg. Linket vises kun én gang – kopiér det, eller send det som mail (`wp_mail`; SMTP opsættes i `wp-config.php`/hos Simply.com). **Tilbagekald** lukker linket og modtagerens session med det samme. **Forny** genåbner samme link med ny udløbsdato. |
 | Adgangsgrupper | **Brugere og adgang → + Ny gruppe**, fx *Kollegaer*. En gruppe ser alt **Offentligt** plus det **Kun godkendte**, der er delt med den – aldrig noget **Ikke-offentligt**, heller ikke når det er delt. Del fra posten selv: knappen **Del med gruppe …** i hovedet på en person, et band, en organisation, en begivenhed eller et arkivlink (*Delt med Kollegaer*, grøn, når delingen har betydning). Ved en begivenhed kan du sætte flueben ved *Del også deltagerne*. Hvad gruppen ser af en delt post: selve posten og det "Kun godkendte", der hører til den (deltagelser, billeder af den delte person eller ved den delte begivenhed, links). Andre "Kun godkendte" poster, der nævnes, vises ikke, før de også er delt. Tal, år og datoer udadtil tæller kun det, gruppen kan se. **Se delt** viser alt, der er delt med gruppen, og **Vis som** åbner preview som gruppen. |
 | Login for en gruppe | Fire måder, der kan bruges samtidig: **1)** Gruppens egen kode (sæt den i gruppen; mindst 8 tegn og forskellig fra den fælles adgangskode og andre gruppers koder – ny kode logger alle ud, der brugte den gamle). **2)** **Brugere med egen kode**: **+ Ny bruger** med navn, mail, kode og hvad brugeren ser (en gruppe eller alle godkendte). Brugeren logger ind på login-siden med mail og kode; koden gemmes kun som hash. **3)** **Login-link til mail**: skriv maildomæner på gruppen (fx `avisen.dk`). Skriver nogen en mail på domænet på login-siden, sendes et link, der virker én gang i 30 minutter; man trykker **Log ind** på siden, så mailprogrammers linkscannere ikke bruger linket. Login-siden svarer det samme, uanset om domænet giver adgang. Offentlige mailtjenester (gmail.com, hotmail.com …) kan ikke bruges. **4)** **Invitation** til gruppen: vælg gruppen under *Ser* i invitationen. Sletter du en gruppe, bliver alle i den logget ud, delingerne fjernes, og brugerne ser intet, før de får en ny gruppe. |
+| Brugere og rettigheder | **Brugere og adgang → Brugere → + Ny bruger**. Vælg **Rettighed**: **Kun se siden (preview)** – ser preview (en gruppe eller alt "Kun godkendte"); **Læser i administrationen** – ser alt i administrationen, også ikke-offentligt, men kan ikke rette; **Redaktør** – kan registrere og rette personer, bands, organisationer og begivenheder, billeder, arkivlinks, kategorier, masseredigering og dubletter; **Tilpasset** – du krydser selv af under *Må rette i* (registrere, billeder, arkivlinks, kategorier, masseredigering, dubletter, import, eksport og backup, slette endeligt, dele med grupper, brugere/adgang/indstillinger). Ændrer du krydserne på en Læser eller Redaktør, bliver den til Tilpasset. Serveren afviser alt, brugeren ikke har ret til ("Du har ikke rettighed til dette (Import)"), og knapperne skjules i appen. Medarbejdere logger ind med mail og kode på `/admin` (eller login-siden). Skifter du rettighed fra/til preview, logges brugeren ud. Administratorer oprettes stadig i WordPress og kan ikke ændres herfra. |
+| Kode eller login-link | **Der sendes aldrig mail, når du opretter en bruger.** Vælg **Med en kode, som jeg laver og giver videre** – skriv koden, eller tryk **Lav en kode** (fx `k7m2-p9xq-4tbn`), og giv den selv til personen. Eller vælg **Med login-link** (kun preview-brugere): brugeren har ingen kode, men skriver sin mail på login-siden og får et engangslink (30 minutter). Login-link virker ikke til administrationen. |
 | Vis som preview | **Vis som offentlig/godkendt** på adgangsskærmen og **Se i preview** på profilerne åbner temaet. Administratorer ser en bjælke øverst, hvor perspektivet kan skiftes (også til en gruppe eller en bestemt invitation), og **Vis skjulte** viser, hvad der er skjult på siden og hvorfor. |
 | Oversigter | Menupunktet **Oversigter**: personer, bands, organisationer, begivenheder og billeder. **Gruppér** (fx kategori, år, sted, person), **Sortér** og **Derefter** (to niveauer, ↑/↓ skifter retning) og **+ Filter** (flere værdier = *eller*, flere felter = *og*; tal, år og datoer som interval). En post med flere værdier (fx to kategorier) står under hver gruppe med "Også under …", men tælles kun én gang i totalen. Klik på en gruppe for at folde den sammen. Hele visningen står i adressen. |
 | Gemte visninger | **Gem visning** gemmer type, søgning, filtre, gruppering og sortering under et navn; vælg den igen i **Gemte visninger**. |
@@ -167,7 +169,7 @@ Forslagene i `docs/fase1/01-uklarheder.md` er brugt, hvor de berører fase 2:
 - Global søgning på tværs af typer findes i API'et (`/search`), men har endnu ingen egen skærm.
 - Personer i papirkurven slettes ikke permanent automatisk. Permanent sletning og en egentlig papirkurv-side kommer i fase 6.
 
-## Testrapport (6. december 2026, version 1.4.0)
+## Testrapport (6. december 2026, version 1.5.0)
 
 Hver test er markeret som bestået, ikke bestået eller ikke gennemført. Intet er påstået testet, som ikke er kørt.
 
@@ -176,10 +178,10 @@ Hver test er markeret som bestået, ikke bestået eller ikke gennemført. Intet 
 | `php -l` på alle 80 PHP-filer (og de 69 i ZIP-filerne efter udpakning) | **0 fejl** | PHP 8.3 |
 | `tsc --strict` (admin-appen) | **0 fejl** | TypeScript 5 |
 | Enhedstests (`php tests/unit/run.php`) | **35 bestået**, 0 ikke bestået | PHP 8.3 |
-| Integrationstests (`tests/integration/run.sh`) | **480 bestået**, 0 ikke bestået (heraf 21 for mediebiblioteket i 1.1.0, 4 for billedlinks i 1.2.0, 9 for standardsynlighed i 1.3.0 og 53 for adgangsgrupper i 1.4.0) | WordPress 7.3-alpha, PHP 8.3, SQLite-oversætter, udviklingsserver |
+| Integrationstests (`tests/integration/run.sh`) | **505 bestået**, 0 ikke bestået (heraf 21 for mediebiblioteket i 1.1.0, 4 for billedlinks i 1.2.0, 9 for standardsynlighed i 1.3.0, 53 for adgangsgrupper i 1.4.0 og 25 for brugerrettigheder i 1.5.0) | WordPress 7.3-alpha, PHP 8.3, SQLite-oversætter, udviklingsserver |
 | – heraf sikkerhed (`security.php`, nye i 1.0.0) | **32 bestået** | se nedenfor |
 | Browsertest, administration (`ui_test.py`) | **45 bestået**, 0 ikke bestået | Chrome via Playwright |
-| Browsertest, værktøjer (`tools_test.py`) | **28 bestået**, 0 ikke bestået (heraf 2 for mediebiblioteket i 1.1.0, 1 for billedlinks i 1.2.0, 1 for standardsynlighed i 1.3.0, 1 for billedklik i 1.3.1 og 2 for adgangsgrupper i 1.4.0) | Chrome via Playwright |
+| Browsertest, værktøjer (`tools_test.py`) | **29 bestået**, 0 ikke bestået (heraf 2 for mediebiblioteket i 1.1.0, 1 for billedlinks i 1.2.0, 1 for standardsynlighed i 1.3.0, 1 for billedklik i 1.3.1, 2 for adgangsgrupper i 1.4.0 og 1 for brugerrettigheder i 1.5.0) | Chrome via Playwright |
 | Mobil- og tablettest (`mobile_test.py`, nye i 1.0.0) | **9 bestået**, 0 ikke bestået | Chrome, 390 × 844, 412 × 915 og 768 × 1024 |
 | Browsertestene samlet | Kørt 2 gange i træk på frisk database, begge bestået | |
 | Opgradering 0.6.1 → 1.0.0 | **Bestået**: data uændrede (kontrolsum), versioner opdateret | ZIP-filerne |
@@ -204,6 +206,7 @@ Hver test er markeret som bestået, ikke bestået eller ikke gennemført. Intet 
 
 ## Changelog
 
+- **1.5.0**: Rettigheder pr. bruger: Læser (se alt i administrationen), Redaktør og Tilpasset med afkrydsning af 11 områder. Håndhæves på serveren for hvert kald og hver download; knapperne skjules i appen. Pr. bruger vælges kode (som du laver – knappen "Lav en kode" – uden mail) eller login-link til brugerens egen mail. Ny rolle Fotoindeks-medarbejder. Migration 0006. 25 nye integrationstests og 1 ny browsertest.
 - **1.4.0**: Adgangsgrupper (fx *Kollegaer*), der ser det offentlige plus det, du deler med dem: personer, bands, organisationer, begivenheder (evt. med deltagerne) og arkivlinks. Ikke-offentligt ses aldrig af en gruppe. Login med gruppens kode, med egen bruger og kode, med login-link til en mail på gruppens domæne og med invitation til gruppen. Tal, år, søgning, billeder og links tæller kun det, gruppen må se. Ny kode eller sletning af gruppen logger gruppens medlemmer ud. Gruppekoder og login-links kommer aldrig med i backup. Migration 0005 (3 nye tabeller). 53 nye integrationstests (med fokus på, at intet ikke-delt slipper ud) og 2 nye browsertests.
 - **1.3.1**: I preview åbner et klik på et billede nu originalen (fx i Jottacloud) i en ny fane i stedet for WordPress' store udgave i samme vindue. Billeder uden link kan ikke klikkes. 1 ny browsertest.
 - **1.3.0**: "Kun godkendte" er standardsynlighed for alt nyt (før: ikke-offentlig), og standarden kan ændres under Brugere og adgang. Eksisterende registreringer ændres ikke. 9 nye integrationstests og 1 ny browsertest.

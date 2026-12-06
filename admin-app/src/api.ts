@@ -4,7 +4,9 @@ export interface Config {
   restRoot: string;
   nonce: string;
   base: string;
-  user: { name: string };
+  user: { name: string; admin: boolean };
+  /** Områder, brugeren må rette i (Capabilities::AREAS). Serveren håndhæver dem; appen skjuler blot knapperne. */
+  rights: string[];
   logoutUrl: string;
   wpAdminUrl: string;
   systemName: string;
@@ -22,6 +24,18 @@ export function downloadHref(params: Record<string, string>, extra = ''): string
 }
 
 export const config: Config = JSON.parse(document.getElementById('fi-config')?.textContent ?? '{}');
+
+/** Må brugeren rette i området? */
+export function can(area: string): boolean {
+  return (config.rights ?? []).includes(area);
+}
+
+const AREAS = ['registrere', 'billeder', 'arkivlinks', 'kategorier', 'masseredigering', 'dubletter', 'import', 'eksport', 'papirkurv', 'deling', 'adgang'];
+/** Klasser på <body> for de områder, brugeren ikke har (no-billeder …), så knapperne kan skjules med CSS. */
+export function applyRightsClasses(): void {
+  for (const a of AREAS) document.body.classList.toggle('no-' + a, !can(a));
+  document.body.classList.toggle('fi-readonly', !AREAS.some((a) => can(a)));
+}
 
 export class ApiError extends Error {
   constructor(message: string, public status: number, public fields: Record<string, string> = {}) {

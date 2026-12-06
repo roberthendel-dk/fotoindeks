@@ -45,7 +45,7 @@ final class Router
         add_filter('wp_robots', static fn(array $r): array => []); // vi sætter selv robots-headeren
         // Seneste login for brugere med egen kode (vises i administrationen).
         add_action('wp_login', static function (string $login, \WP_User $user): void {
-            if (in_array('fotoindeks_preview', (array) $user->roles, true)) {
+            if (array_intersect(\Fotoindeks\Access\Groups::USER_ROLES, (array) $user->roles)) {
                 update_user_meta($user->ID, 'fotoindeks_last_login', gmdate('Y-m-d H:i:s'));
             }
         }, 10, 2);
@@ -261,7 +261,7 @@ final class Router
             'error' => $error, 'notice' => $notice, 'method' => $method, 'til' => $til,
             'password' => Access::passwordLoginAvailable(),
             'invitations' => (bool) Settings::get('access_invitations'),
-            'users' => (bool) Settings::get('access_preview_role'),
+            'users' => (bool) Settings::get('access_preview_role') || get_users(['role' => \Fotoindeks\Security\Capabilities::STAFF_ROLE, 'number' => 1, 'fields' => 'ID']) !== [],
             'mail' => Access::emailLoginAvailable(),
             'nonce' => wp_create_nonce('fi_login'),
             'public' => (bool) Settings::get('public_part_enabled'),

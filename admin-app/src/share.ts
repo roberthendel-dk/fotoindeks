@@ -1,6 +1,6 @@
 // "Delt med grupper" på detaljesiderne (person, band, organisation, begivenhed, arkivlink).
 // Siderne sætter blot shareSlot(...) ind; knappen fyldes ud her, når den dukker op i DOM'en.
-import { api } from './api.js';
+import { api, can } from './api.js';
 import { $, esc } from './util.js';
 import { toast } from './ui.js';
 import { formDialog } from './rel.js';
@@ -26,6 +26,7 @@ async function hydrate(el: HTMLElement): Promise<void> {
   const type = el.dataset.shareType as ShareType;
   const uid = el.dataset.shareUid as string;
   const vis = el.dataset.shareVis as string;
+  if (!can('deling')) return;
   try {
     const all = await groups();
     if (!all.length) return;

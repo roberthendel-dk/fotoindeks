@@ -1,5 +1,5 @@
 // Fotoindeks admin – app-skal, menu og navigation.
-import { api, config, type CategoryNode, type Meta } from './api.js';
+import { api, applyRightsClasses, can, config, type CategoryNode, type Meta } from './api.js';
 import { esc } from './util.js';
 import { toast } from './ui.js';
 import { renderOverview } from './views/overview.js';
@@ -64,7 +64,7 @@ let mountedView = '';
 function shell(active: string): string {
   return `<aside class="side" id="fi-side" aria-label="Hovedmenu">
       <div class="brand"><b>${esc(config.systemName || 'Fotoindeks')}</b><span>Admin</span></div>
-      <nav class="nav">${MENU.map(([key, label, path]) => `<a href="${esc(config.base + path)}" data-link="${esc(path)}" class="${key === active ? 'on' : ''}" ${key === active ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[key]}</svg><span class="l">${esc(label)}</span></a>`).join('')}</nav>
+      <nav class="nav">${MENU.filter(([key]) => key !== 'adgang' || can('adgang')).map(([key, label, path]) => `<a href="${esc(config.base + path)}" data-link="${esc(path)}" class="${key === active ? 'on' : ''}" ${key === active ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[key]}</svg><span class="l">${esc(label)}</span></a>`).join('')}</nav>
       <div class="side-foot"><span class="who"><span>${esc(config.user.name)}</span><a href="${esc(config.logoutUrl)}">Log ud</a></span><button type="button" data-theme-toggle>Lys/mørk</button></div>
     </aside><div class="side-scrim" data-menu-close hidden></div>
     <header class="mtop"><button type="button" class="mtop-btn" data-menu aria-label="Åbn menuen" aria-expanded="false" aria-controls="fi-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><b>${esc(MENU.find(([k]) => k === active)?.[1] ?? 'Fotoindeks')}</b><span class="mtop-brand">${esc(config.systemName || 'Fotoindeks')}</span></header>
@@ -154,5 +154,6 @@ async function boot(): Promise<void> {
   await route();
 }
 
+applyRightsClasses();
 watchShares();
 void boot();

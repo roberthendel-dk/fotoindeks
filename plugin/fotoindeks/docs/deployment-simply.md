@@ -3,7 +3,7 @@
 Vejledning til at sætte Fotoindeks 1.0.0 op på et webhotel hos Simply.com og til at opdatere det bagefter. Du skal bruge:
 
 - et PHP-webhotel hos Simply.com med et domæne eller underdomæne (fx `index.roberthendel.dk`),
-- de to ZIP-filer `fotoindeks-1.4.0.zip` (plugin) og `fotoindeks-tema-1.4.0.zip` (tema),
+- de to ZIP-filer `fotoindeks-1.5.0.zip` (plugin) og `fotoindeks-tema-1.5.0.zip` (tema),
 - adgang til Simply.com's kontrolpanel.
 
 Fotoindeks kræver ingen andre plugins, ingen Node og ingen Composer på serveren.
@@ -42,8 +42,8 @@ Under **Indstillinger → Generelt** skal både WordPress-adressen og webstedsad
 
 ## 3. Installér Fotoindeks
 
-1. **Plugins → Tilføj nyt → Upload plugin** → vælg `fotoindeks-1.4.0.zip` → **Installér nu** → **Aktivér**. Aktiveringen opretter de 48 tabeller (`wp_fi_…`), standardkategorierne, rollerne og den daglige oprydning.
-2. **Udseende → Temaer → Tilføj nyt → Upload tema** → vælg `fotoindeks-tema-1.4.0.zip` → **Aktivér**.
+1. **Plugins → Tilføj nyt → Upload plugin** → vælg `fotoindeks-1.5.0.zip` → **Installér nu** → **Aktivér**. Aktiveringen opretter de 48 tabeller (`wp_fi_…`), standardkategorierne, rollerne og den daglige oprydning.
+2. **Udseende → Temaer → Tilføj nyt → Upload tema** → vælg `fotoindeks-tema-1.5.0.zip` → **Aktivér**.
 3. **Indstillinger → Permalinks:** vælg **Indlægsnavn**, og tryk **Gem**. Det gør adresserne `/admin`, `/fi-billede/`, `/person/…` osv. aktive.
 4. Gå til `https://ditdomæne.dk/admin` → **Værktøjer → Systemtjek**. Alle punkter skal være *OK*. Se afsnit 6, hvis noget står som *Fejl*.
 

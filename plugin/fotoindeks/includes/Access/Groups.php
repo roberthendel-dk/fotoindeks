@@ -6,6 +6,7 @@ namespace Fotoindeks\Access;
 use Fotoindeks\Database\Db;
 use Fotoindeks\Domain\AuditLog;
 use Fotoindeks\Domain\ValidationError;
+use Fotoindeks\Security\Capabilities;
 use Fotoindeks\Support\Text;
 use Fotoindeks\Support\Ulid;
 
@@ -234,97 +235,161 @@ final class Groups
     // ------------------------------------------------------------------ Brugere med egen kode
 
     /** Godkendte brugere med eget login (WordPress-brugere med rollen Preview). */
+    /** Roller, der kan styres herfra (aldrig administratorer). */
+    public const USER_ROLES = ['fotoindeks_preview', Capabilities::STAFF_ROLE];
+    public const LOGIN_META = 'fotoindeks_login';
+
     public static function users(): array
     {
         $out = [];
-        foreach (get_users(['role' => 'fotoindeks_preview', 'orderby' => 'display_name']) as $u) {
-            $gid = (int) get_user_meta($u->ID, self::USER_META, true);
-            $out[] = ['id' => $u->ID, 'name' => $u->display_name, 'email' => $u->user_email, 'login' => $u->user_login,
-                'group' => $gid ? (self::row($gid)['uid'] ?? null) : null, 'group_name' => $gid ? self::name($gid) : null,
-                'last_login' => get_user_meta($u->ID, 'fotoindeks_last_login', true) ?: null];
+        foreach (get_users(['role__in' => self::USER_ROLES, 'orderby' => 'display_name']) as $u) {
+            $out[] = self::userShape($u);
         }
         return $out;
     }
 
-    /** @param array<string,mixed> $d name, email, password, group (uid eller "" = alle godkendte) */
+    /** Administratorerne (kun til visning – de styres i WordPress). */
+    public static function admins(): array
+    {
+        return array_map(static fn(\WP_User $u): array => ['id' => $u->ID, 'name' => $u->display_name, 'email' => $u->user_email], get_users(['capability' => Capabilities::ADMIN]));
+    }
+
+    private static function userShape(\WP_User $u): array
+    {
+        $staff = in_array(Capabilities::STAFF_ROLE, (array) $u->roles, true);
+        $gid = (int) get_user_meta($u->ID, self::USER_META, true);
+        $rights = $staff ? Capabilities::rights($u->ID) : [];
+        return ['id' => $u->ID, 'name' => $u->display_name, 'email' => $u->user_email, 'login' => $u->user_login,
+            'access' => $staff ? Capabilities::presetFor($rights) : 'preview',
+            'rights' => $rights,
+            'login_method' => !$staff && get_user_meta($u->ID, self::LOGIN_META, true) === 'mail' ? 'mail' : 'kode',
+            'group' => !$staff && $gid ? (self::row($gid)['uid'] ?? null) : null, 'group_name' => !$staff && $gid ? self::name($gid) : null,
+            'last_login' => get_user_meta($u->ID, 'fotoindeks_last_login', true) ?: null];
+    }
+
+    /** En bruger, der kan styres herfra (Preview eller medarbejder), ellers 404. */
+    private static function managed(int $id): \WP_User
+    {
+        $u = get_userdata($id);
+        if (!$u || !array_intersect(self::USER_ROLES, (array) $u->roles) || $u->has_cap(Capabilities::ADMIN)) {
+            throw new ValidationError('Brugeren findes ikke.', [], 404);
+        }
+        return $u;
+    }
+
+    /**
+     * Opretter eller retter en bruger. Der sendes aldrig mail herfra – koden giver du selv videre.
+     * @param array<string,mixed> $d name, email, password,
+     *   access: preview | laeser | redaktoer | tilpasset (med rights: liste af områder),
+     *   login: kode | mail (kun Preview: login-link til brugerens egen mail i stedet for en kode),
+     *   group: uid eller "" = alle godkendte (kun Preview)
+     */
     public static function saveUser(?int $id, array $d): array
     {
         $name = Text::clean((string) ($d['name'] ?? ''));
         $email = sanitize_email((string) ($d['email'] ?? ''));
         $pw = (string) ($d['password'] ?? '');
-        if ($id === null) {
+        $access = (string) ($d['access'] ?? ($id === null ? 'preview' : ''));
+        if ($access !== '' && !in_array($access, ['preview', 'laeser', 'redaktoer', 'tilpasset'], true)) {
+            throw new ValidationError('Ukendt rettighed.', ['access' => 'ugyldig']);
+        }
+        $existing = $id !== null ? self::managed($id) : null;
+        $staff = $access !== '' ? $access !== 'preview' : ($existing && in_array(Capabilities::STAFF_ROLE, (array) $existing->roles, true));
+        $loginMethod = (string) ($d['login'] ?? '');
+        if ($loginMethod !== '' && !in_array($loginMethod, ['kode', 'mail'], true)) {
+            throw new ValidationError('Ukendt loginmåde.', ['login' => 'ugyldig']);
+        }
+        if ($staff && $loginMethod === 'mail') {
+            throw new ValidationError('Brugere med adgang til administrationen skal have en kode. Login-link til mail kan kun bruges til at se preview.', ['login' => 'kun_preview']);
+        }
+        $wasMail = $existing && get_user_meta($existing->ID, self::LOGIN_META, true) === 'mail';
+        $useMail = !$staff && ($loginMethod === 'mail' || ($loginMethod === '' && $wasMail));
+        $needPw = !$useMail && ($existing === null || $wasMail);
+        if ($pw !== '' && mb_strlen($pw) < 8) {
+            throw new ValidationError('Brugerens kode skal være mindst 8 tegn.', ['password' => 'for_kort']);
+        }
+        if ($needPw && $pw === '') {
+            throw new ValidationError('Skriv en kode til brugeren (mindst 8 tegn).', ['password' => 'mangler']);
+        }
+        $role = $staff ? Capabilities::STAFF_ROLE : 'fotoindeks_preview';
+
+        if ($existing === null) {
             if ($name === '' || !is_email($email)) {
                 throw new ValidationError('Skriv navn og en gyldig e-mailadresse.', ['email' => 'ugyldig']);
             }
             if (email_exists($email)) {
                 throw new ValidationError('Der findes allerede en bruger med denne e-mailadresse.', ['email' => 'findes']);
             }
-            if (mb_strlen($pw) < 8) {
-                throw new ValidationError('Brugerens kode skal være mindst 8 tegn.', ['password' => 'for_kort']);
-            }
             $login = sanitize_user(strtolower(strtok($email, '@') ?: 'bruger'), true);
             $base = $login;
             for ($i = 2; username_exists($login); $i++) {
                 $login = $base . $i;
             }
-            $id = wp_insert_user(['user_login' => $login, 'user_email' => $email, 'display_name' => $name, 'first_name' => $name, 'user_pass' => $pw, 'role' => 'fotoindeks_preview']);
+            // wp_insert_user sender ingen mail. Ved login-link får brugeren en tilfældig kode, ingen kender.
+            $id = wp_insert_user(['user_login' => $login, 'user_email' => $email, 'display_name' => $name, 'first_name' => $name,
+                'user_pass' => $useMail ? wp_generate_password(40, true, true) : $pw, 'role' => $role]);
             if (is_wp_error($id)) {
                 throw new ValidationError('Brugeren kunne ikke oprettes: ' . $id->get_error_message(), ['email' => 'fejl']);
             }
-            AuditLog::log('opret', 'access', null, 'Bruger med egen kode oprettet: ' . $name);
+            AuditLog::log('opret', 'access', null, 'Bruger oprettet: ' . $name . ' (' . ($staff ? $access : 'preview') . ')');
         } else {
-            $u = get_userdata($id);
-            if (!$u || !in_array('fotoindeks_preview', (array) $u->roles, true)) {
-                throw new ValidationError('Brugeren findes ikke.', [], 404);
-            }
             $upd = ['ID' => $id];
             if ($name !== '') {
                 $upd['display_name'] = $name;
             }
-            if ($email !== '' && is_email($email) && $email !== $u->user_email) {
+            if ($email !== '' && is_email($email) && $email !== $existing->user_email) {
                 if (email_exists($email)) {
                     throw new ValidationError('Der findes allerede en bruger med denne e-mailadresse.', ['email' => 'findes']);
                 }
                 $upd['user_email'] = $email;
             }
-            if ($pw !== '') {
-                if (mb_strlen($pw) < 8) {
-                    throw new ValidationError('Brugerens kode skal være mindst 8 tegn.', ['password' => 'for_kort']);
-                }
+            if ($useMail && !$wasMail) {
+                $upd['user_pass'] = wp_generate_password(40, true, true); // den gamle kode virker ikke længere
+            } elseif (!$useMail && $pw !== '') {
                 $upd['user_pass'] = $pw; // logger brugeren ud overalt
             }
             $r = wp_update_user($upd);
             if (is_wp_error($r)) {
                 throw new ValidationError($r->get_error_message());
             }
-            AuditLog::log('ret', 'access', null, 'Bruger ændret: ' . ($name ?: $u->display_name) . ($pw !== '' ? ' (ny kode)' : ''));
-        }
-        if (array_key_exists('group', $d)) {
-            $g = (string) $d['group'];
-            if ($g === '') {
-                delete_user_meta((int) $id, self::USER_META);
-            } else {
-                update_user_meta((int) $id, self::USER_META, self::idForUid($g));
+            if (!in_array($role, (array) $existing->roles, true)) {
+                $existing->set_role($role);
+                \WP_Session_Tokens::get_instance((int) $id)->destroy_all(); // ny rolle: log ud
             }
-            delete_user_meta((int) $id, 'fotoindeks_group_removed');
+            AuditLog::log('ret', 'access', null, 'Bruger ændret: ' . ($name ?: $existing->display_name) . (isset($upd['user_pass']) ? ' (ny kode)' : ''));
         }
-        foreach (self::users() as $u) {
-            if ($u['id'] === (int) $id) {
-                return $u;
+        $id = (int) $id;
+        if ($staff) {
+            $rights = $access === 'tilpasset' || $access === '' ? Capabilities::clean((array) ($d['rights'] ?? get_user_meta($id, Capabilities::RIGHTS_META, true) ?: [])) : Capabilities::PRESETS[$access];
+            update_user_meta($id, Capabilities::RIGHTS_META, $rights);
+            delete_user_meta($id, self::USER_META);
+            delete_user_meta($id, self::LOGIN_META);
+        } else {
+            delete_user_meta($id, Capabilities::RIGHTS_META);
+            update_user_meta($id, self::LOGIN_META, $useMail ? 'mail' : 'kode');
+            if (array_key_exists('group', $d)) {
+                $g = (string) $d['group'];
+                if ($g === '') {
+                    delete_user_meta($id, self::USER_META);
+                } else {
+                    update_user_meta($id, self::USER_META, self::idForUid($g));
+                }
+                delete_user_meta($id, 'fotoindeks_group_removed');
             }
         }
-        return [];
+        clean_user_cache($id);
+        return self::userShape(get_userdata($id));
     }
 
     public static function deleteUser(int $id): void
     {
-        $u = get_userdata($id);
-        if (!$u || !in_array('fotoindeks_preview', (array) $u->roles, true)) {
-            throw new ValidationError('Brugeren findes ikke.', [], 404);
+        $u = self::managed($id);
+        if ($id === get_current_user_id()) {
+            throw new ValidationError('Du kan ikke slette dig selv.');
         }
         require_once ABSPATH . 'wp-admin/includes/user.php';
         wp_delete_user($id);
-        AuditLog::log('slet', 'access', null, 'Bruger med egen kode slettet: ' . $u->display_name);
+        AuditLog::log('slet', 'access', null, 'Bruger slettet: ' . $u->display_name);
     }
 
     /** Gruppen for en indlogget Preview-bruger: id, 0 = alle godkendte, -1 = ingen (gruppen er slettet). */

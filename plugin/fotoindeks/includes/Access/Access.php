@@ -269,19 +269,17 @@ final class Access
     public static function emailLoginAvailable(): bool
     {
         global $wpdb;
-        return (bool) $wpdb->get_var('SELECT 1 FROM ' . Db::t('access_groups') . " WHERE deleted_at IS NULL AND email_domains IS NOT NULL AND email_domains <> '' LIMIT 1");
+        return (bool) $wpdb->get_var('SELECT 1 FROM ' . Db::t('access_groups') . " WHERE deleted_at IS NULL AND email_domains IS NOT NULL AND email_domains <> '' LIMIT 1")
+            || (Settings::get('access_preview_role') && get_users(['role' => 'fotoindeks_preview', 'meta_key' => Groups::LOGIN_META, 'meta_value' => 'mail', 'number' => 1, 'fields' => 'ID']) !== []);
     }
 
     /**
-     * Login for en bruger med egen kode (WordPress-bruger med rollen Preview). Kun Preview-brugere – administratorer
-     * logger ind via WordPress. Samme svar ved ukendt bruger og forkert kode.
+     * Login for en bruger med egen kode (Preview eller medarbejder). Administratorer logger ind via WordPress, og
+     * brugere med login-link har ingen kode. Samme svar ved ukendt bruger og forkert kode.
      * @return true|string
      */
     public static function loginAsUser(string $login, string $plain): bool|string
     {
-        if (!Settings::get('access_preview_role')) {
-            return 'Login med egen bruger er ikke slået til.';
-        }
         $login = trim($login);
         $key = LoginLimiter::key(strtolower($login), self::LIMIT_SCOPE);
         $ipKey = LoginLimiter::key('', self::LIMIT_SCOPE);
@@ -290,10 +288,14 @@ final class Access
         }
         $fail = 'Forkert bruger eller kode.';
         $u = is_email($login) ? get_user_by('email', $login) : get_user_by('login', $login);
-        if (!$u || !in_array('fotoindeks_preview', (array) $u->roles, true) || $plain === '') {
+        if (!$u || !array_intersect(Groups::USER_ROLES, (array) $u->roles) || $u->has_cap(Capabilities::ADMIN) || $plain === ''
+            || get_user_meta($u->ID, Groups::LOGIN_META, true) === 'mail') {
             LoginLimiter::record($key, false, self::LIMIT_SCOPE);
             LoginLimiter::record($ipKey, false, self::LIMIT_SCOPE);
             return $fail;
+        }
+        if (!Settings::get('access_preview_role') && !in_array(Capabilities::STAFF_ROLE, (array) $u->roles, true)) {
+            return 'Login med egen bruger er ikke slået til.';
         }
         $res = wp_signon(['user_login' => $u->user_login, 'user_password' => $plain, 'remember' => true], is_ssl());
         if (is_wp_error($res)) {
@@ -329,22 +331,27 @@ final class Access
             return 'Skriv en gyldig e-mailadresse.';
         }
         $domain = substr($email, strrpos($email, '@') + 1);
+        $userId = null;
+        $u = get_user_by('email', $email);
+        if ($u && Settings::get('access_preview_role') && in_array('fotoindeks_preview', (array) $u->roles, true) && get_user_meta($u->ID, Groups::LOGIN_META, true) === 'mail') {
+            $userId = (int) $u->ID;
+        }
         $groupId = null;
-        foreach ($wpdb->get_results('SELECT id, email_domains FROM ' . Db::t('access_groups') . ' WHERE deleted_at IS NULL AND email_domains IS NOT NULL ORDER BY id', ARRAY_A) ?: [] as $g) {
+        foreach ($userId !== null ? [] : ($wpdb->get_results('SELECT id, email_domains FROM ' . Db::t('access_groups') . ' WHERE deleted_at IS NULL AND email_domains IS NOT NULL ORDER BY id', ARRAY_A) ?: []) as $g) {
             if (in_array($domain, Groups::domains((string) $g['email_domains']), true)) {
                 $groupId = (int) $g['id'];
                 break;
             }
         }
-        if ($groupId === null) {
+        if ($groupId === null && $userId === null) {
             return $neutral;
         }
         $token = self::token();
-        $wpdb->insert(Db::t('email_logins'), ['token_hash' => hash('sha256', $token), 'email' => $email, 'group_id' => $groupId, 'expires_at' => gmdate('Y-m-d H:i:s', time() + 30 * MINUTE_IN_SECONDS), 'created_at' => Db::now()]);
+        $wpdb->insert(Db::t('email_logins'), ['token_hash' => hash('sha256', $token), 'email' => $email, 'group_id' => $groupId, 'user_id' => $userId, 'expires_at' => gmdate('Y-m-d H:i:s', time() + 30 * MINUTE_IN_SECONDS), 'created_at' => Db::now()]);
         $url = home_url('/adgang/mail/' . $token);
         $name = (string) Settings::get('system_name');
         wp_mail($email, "Log ind på {$name}", "Hej\n\nKlik på linket for at logge ind på {$name}:\n{$url}\n\nLinket virker i 30 minutter og kun én gang.\nHar du ikke bedt om det, kan du se bort fra mailen.\n");
-        AuditLog::log('ret', 'access', null, 'Login-link sendt til en adresse på ' . $domain);
+        AuditLog::log('ret', 'access', null, $userId !== null ? 'Login-link sendt til en bruger' : 'Login-link sendt til en adresse på ' . $domain);
         return $neutral;
     }
 
@@ -364,6 +371,19 @@ final class Access
         // Atomisk: kun ét klik kan bruge linket.
         if (!$wpdb->query($wpdb->prepare("UPDATE {$t} SET used_at = %s WHERE id = %d AND used_at IS NULL", Db::now(), (int) $row['id']))) {
             return $fail;
+        }
+        if (!empty($row['user_id'])) {
+            // Login-link for en bestemt bruger: brugeren skal stadig findes, være Preview og bruge login-link.
+            $u = get_userdata((int) $row['user_id']);
+            if (!$u || !Settings::get('access_preview_role') || !in_array('fotoindeks_preview', (array) $u->roles, true)
+                || get_user_meta($u->ID, Groups::LOGIN_META, true) !== 'mail' || strtolower($u->user_email) !== strtolower((string) $row['email'])) {
+                return $fail;
+            }
+            wp_set_auth_cookie($u->ID, true, is_ssl());
+            wp_set_current_user($u->ID);
+            update_user_meta($u->ID, 'fotoindeks_last_login', gmdate('Y-m-d H:i:s'));
+            AuditLog::log('ret', 'access', null, 'Login med login-link: ' . $u->display_name);
+            return true;
         }
         $g = $wpdb->get_row($wpdb->prepare('SELECT id, email_domains FROM ' . Db::t('access_groups') . ' WHERE id = %d AND deleted_at IS NULL', (int) $row['group_id']), ARRAY_A);
         $domain = substr((string) $row['email'], strrpos((string) $row['email'], '@') + 1);
@@ -558,7 +578,9 @@ final class Access
             'password_changed' => get_option('fotoindeks_access_password_changed') ?: null,
             'sessions' => (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . Db::t('preview_sessions') . ' WHERE expires_at > %s', Db::now())),
             'preview_users' => array_map(static fn(\WP_User $u): array => ['id' => $u->ID, 'name' => $u->display_name, 'email' => $u->user_email], get_users(['role' => 'fotoindeks_preview'])),
-            'admins' => array_map(static fn(\WP_User $u): array => ['id' => $u->ID, 'name' => $u->display_name, 'email' => $u->user_email], get_users(['capability' => Capabilities::ADMIN])),
+            'admins' => Groups::admins(),
+            'areas' => Capabilities::AREAS,
+            'presets' => Capabilities::PRESETS,
             'invitations' => self::invitations(),
             'groups' => Groups::all(),
             'users' => Groups::users(),

@@ -439,7 +439,7 @@ with sync_playwright() as p:
         d.locator("[name=password]").fill("e2e-egen-kode-1")
         d.locator("select[name=group]").select_option(label="Gruppen E2E-kollegaer")
         d.locator("button[type=submit]").click()
-        expect(page.locator("#acc-usr tr", has_text="E2E Kollega")).to_contain_text("Gruppe: E2E-kollegaer")
+        expect(page.locator("#acc-usr tr", has_text="E2E Kollega")).to_contain_text("gruppe: E2E-kollegaer")
         page.screenshot(path=f"{OUT}/grupper-adgang.png", full_page=True)
         # Del en begivenhed med gruppen fra begivenhedens side.
         page.goto(BASE + "/admin/begivenheder")
@@ -477,6 +477,49 @@ with sync_playwright() as p:
         anon.close()
 
     step("adgangsgrupper: login-siden har tre måder, og en bruger med egen kode ser det delte", group_login)
+
+    def user_rights():
+        page.goto(BASE + "/admin/adgang")
+        page.click("#acc-unew")
+        d = page.locator("dialog.fi-dialog")
+        d.locator("[name=name]").fill("E2E Læser")
+        d.locator("[name=email]").fill("e2e.laeser@eksempel.example")
+        d.locator("select[name=access]").select_option("redaktoer")
+        expect(d.locator("input[name=right][value=registrere]")).to_be_checked()
+        expect(d.locator("select[name=group]")).to_be_hidden()
+        d.locator("input[name=right][value=registrere]").uncheck()
+        expect(d.locator("select[name=access]")).to_have_value("tilpasset")
+        d.locator("select[name=access]").select_option("laeser")
+        expect(d.locator("input[name=right]:checked")).to_have_count(0)
+        d.locator("[data-a=code]").click()
+        code = d.locator("#u-pw").input_value()
+        assert len(code) >= 12, code
+        d.locator("button[type=submit]").click()
+        expect(page.locator("#acc-usr tr", has_text="E2E Læser")).to_contain_text("Læser i administrationen")
+        # Preview-bruger med login-link: kodefeltet forsvinder.
+        page.click("#acc-unew")
+        d = page.locator("dialog.fi-dialog")
+        d.locator("input[name=login][value=mail]").check()
+        expect(d.locator("#u-pw")).to_be_hidden()
+        d.locator("[data-a=no]").click()
+        # Læseren logger ind og ser administrationen uden knapper til at rette.
+        other = browser.new_context(viewport={"width": 1440, "height": 900}, locale="da-DK")
+        op = other.new_page()
+        op.goto(BASE + "/login/")
+        op.fill("#bruger", "e2e.laeser@eksempel.example")
+        op.fill("#brugerkode", code)
+        op.locator("form", has=op.locator("#bruger")).locator("button").click()
+        op.wait_for_url(BASE + "/")
+        op.goto(BASE + "/admin/personer")
+        expect(op.locator("ul.list li[data-uid]").first).to_be_visible()
+        expect(op.locator("#p-new")).to_be_hidden()
+        assert op.locator("nav.nav a", has_text="Brugere og adgang").count() == 0
+        op.locator("ul.list li[data-uid]").first.click()
+        expect(op.locator("#d-edit")).to_be_hidden()
+        op.screenshot(path=f"{OUT}/rettigheder-laeser.png")
+        other.close()
+
+    step("rettigheder: læser og redaktør i brugerdialogen, kode uden mail, læseren kan ikke rette", user_rights)
 
     def system_check():
         page.goto(BASE + "/admin/vaerktoejer/system")

@@ -28,8 +28,8 @@ final class Downloads
 
     public function handle(): void
     {
-        if (!Capabilities::canAdmin()) {
-            wp_die('Du har ikke adgang.', 'Fotoindeks', ['response' => 403]);
+        if (!Capabilities::can('eksport')) {
+            wp_die('Du har ikke adgang til eksport og backup.', 'Fotoindeks', ['response' => 403]);
         }
         check_admin_referer(self::ACTION);
         $kind = sanitize_key((string) ($_GET['kind'] ?? ''));

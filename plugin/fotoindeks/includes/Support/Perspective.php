@@ -25,6 +25,10 @@ final class Perspective
             }
             return 'admin';
         }
+        // Medarbejder (Læser/Redaktør): ser alt i administrationen, og alt "Kun godkendte" i preview.
+        if (current_user_can(Capabilities::ACCESS)) {
+            return $preview ? 'gk' : 'admin';
+        }
         if (Settings::get('access_preview_role') && current_user_can(Capabilities::PREVIEW)) {
             $g = \Fotoindeks\Access\Groups::forUser(get_current_user_id());
             if ($g !== -1) {

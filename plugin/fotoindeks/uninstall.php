@@ -37,16 +37,18 @@ $wpdb->query('SET FOREIGN_KEY_CHECKS = 1');
 foreach (['fotoindeks_db_version', 'fotoindeks_seeded', 'fotoindeks_settings', 'fotoindeks_delete_on_uninstall', 'fotoindeks_rewrite_version', 'fotoindeks_not_duplicates', 'fotoindeks_last_maintenance', 'fotoindeks_access_password_hash', 'fotoindeks_access_password_version', 'fotoindeks_access_password_changed'] as $option) {
     delete_option($option);
 }
-foreach (['fotoindeks_group', 'fotoindeks_group_removed', 'fotoindeks_last_login'] as $meta) {
+foreach (['fotoindeks_group', 'fotoindeks_group_removed', 'fotoindeks_last_login', 'fotoindeks_rights', 'fotoindeks_preset', 'fotoindeks_login'] as $meta) {
     delete_metadata('user', 0, $meta, '', true);
 }
 wp_clear_scheduled_hook('fotoindeks_daily');
 remove_role('fotoindeks_administrator');
 remove_role('fotoindeks_preview');
+remove_role('fotoindeks_medarbejder');
 foreach (['administrator'] as $role) {
     $r = get_role($role);
     if ($r) {
         $r->remove_cap('fotoindeks_admin');
         $r->remove_cap('fotoindeks_preview');
+        $r->remove_cap('fotoindeks_access');
     }
 }

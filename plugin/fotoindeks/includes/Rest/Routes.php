@@ -25,7 +25,7 @@ use WP_REST_Response;
 
 /**
  * REST-API til administrationen: /wp-json/fotoindeks/v1/admin/...
- * Alle endpoints kræver rettigheden fotoindeks_admin (tjekket på serveren) og WordPress' REST-nonce ved cookie-login.
+ * Alle endpoints kræver adgang til administrationen og det område, kaldet hører til (Capabilities::areaFor – tjekket på serveren) og WordPress' REST-nonce ved cookie-login.
  * Preview-endpoints kommer i fase 5 under /fotoindeks/v1/preview/ og deler ingen kode med disse.
  */
 final class Routes
@@ -361,12 +361,21 @@ final class Routes
         $r('/search', 'GET', static fn(WP_REST_Request $q): array => Lookup::everything((string) $q->get_param('q')));
     }
 
-    public static function canAdmin(): bool|\WP_Error
+    /** Adgang til administrationen + det område, kaldet kræver (se Capabilities::areaFor). */
+    public static function canAdmin(?WP_REST_Request $q = null): bool|\WP_Error
     {
-        if (Capabilities::canAdmin()) {
+        if (!Capabilities::canAccess()) {
+            return new \WP_Error('fotoindeks_forbidden', 'Du har ikke adgang til Fotoindeks-administrationen.', ['status' => is_user_logged_in() ? 403 : 401]);
+        }
+        if ($q === null || Capabilities::canAdmin()) {
             return true;
         }
-        return new \WP_Error('fotoindeks_forbidden', 'Du har ikke adgang til Fotoindeks-administrationen.', ['status' => is_user_logged_in() ? 403 : 401]);
+        $route = (string) preg_replace('#^/' . preg_quote(self::NS, '#') . '/admin#', '', $q->get_route());
+        $area = Capabilities::areaFor($q->get_method(), $route);
+        if ($area === null || Capabilities::can($area)) {
+            return true;
+        }
+        return new \WP_Error('fotoindeks_no_right', 'Du har ikke rettighed til dette (' . Capabilities::AREAS[$area] . '). Spørg administratoren.', ['status' => 403]);
     }
 
     /** @return array<string,mixed> */
