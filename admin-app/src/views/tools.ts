@@ -1,5 +1,5 @@
 // Værktøjer: import, eksport og backup, dubletter, statistik, papirkurv og datakvalitet.
-import { api, downloadHref } from '../api.js';
+import { api, can, downloadHref } from '../api.js';
 import { $, esc, fmtDateTime, fmtNum } from '../util.js';
 import { confirmDialog, toast, visBadge } from '../ui.js';
 import { formDialog, pickEntity, val } from '../rel.js';
@@ -7,15 +7,18 @@ import { navigate, store } from '../main.js';
 import { readSheet, type Sheet } from '../sheet.js';
 import type { Visibility } from '../api.js';
 
+/** Faner, der kræver et område for overhovedet at give mening. */
+const TAB_NEED: Record<string, string> = { import: 'import', eksport: 'eksport', system: 'adgang' };
+const tabAllowed = (k: string): boolean => !TAB_NEED[k] || can(TAB_NEED[k] as string);
 const TABS: [string, string][] = [['import', 'Import'], ['eksport', 'Eksport og backup'], ['dubletter', 'Dubletter'], ['statistik', 'Statistik'], ['papirkurv', 'Papirkurv'], ['kvalitet', 'Datakvalitet'], ['system', 'Systemtjek']];
 const TYPE_LABEL: Record<string, string> = { persons: 'Personer', bands: 'Bands', organizations: 'Organisationer', events: 'Begivenheder', images: 'Billeder' };
 const DETAIL: Record<string, string> = { person: 'personer', band: 'bands', organization: 'organisationer', event: 'begivenheder', archive_link: 'arkivlinks', persons: 'personer', bands: 'bands', organizations: 'organisationer', events: 'begivenheder' };
 
 export async function renderTools(target: HTMLElement, tab: string): Promise<void> {
-  const active = TABS.some(([k]) => k === tab) ? tab : 'import';
+  const active = TABS.some(([k]) => k === tab && tabAllowed(k)) ? tab : (TABS.find(([k]) => tabAllowed(k)) as [string, string])[0];
   target.innerHTML = `<main class="col main"><div class="page tools">
     <div class="page-head"><div><h1>Værktøjer</h1><p>Import, eksport, backup, oprydning og statistik.</p></div></div>
-    <nav class="seg tool-tabs" aria-label="Værktøjer">${TABS.map(([k, l]) => `<a href="vaerktoejer/${k}" data-link="vaerktoejer/${k}" class="${k === active ? 'on' : ''}" ${k === active ? 'aria-current="page"' : ''}>${esc(l)}</a>`).join('')}</nav>
+    <nav class="seg tool-tabs" aria-label="Værktøjer">${TABS.filter(([k]) => tabAllowed(k)).map(([k, l]) => `<a href="vaerktoejer/${k}" data-link="vaerktoejer/${k}" class="${k === active ? 'on' : ''}" ${k === active ? 'aria-current="page"' : ''}>${esc(l)}</a>`).join('')}</nav>
     <div class="tool-body"><p class="muted">Indlæser …</p></div></div></main>`;
   const body = $('.tool-body', target) as HTMLElement;
   const fn = { import: importTab, eksport: exportTab, dubletter: duplicatesTab, statistik: statsTab, papirkurv: trashTab, kvalitet: qualityTab, system: systemTab }[active as 'import'];

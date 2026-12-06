@@ -5,6 +5,7 @@ import { confirmDialog, toast, visBadge } from '../ui.js';
 import { store } from '../main.js';
 import { dateInputs, fmtParts, formDialog, pickEntity, readDate, seg, segValue, val, visCell, visSelect } from '../rel.js';
 import { detailHead, makeRegistry, stamp, type Ctx } from './registry.js';
+import { shareSlot } from '../share.js';
 
 const TARGET_LABEL: Record<string, string> = { person: 'Person', band: 'Band', organization: 'Organisation', event: 'Begivenhed', photoshoot: 'Fotografering' };
 const TARGET_PATH: Record<string, string> = { person: 'personer', band: 'bands', organization: 'organisationer', event: 'begivenheder' };
@@ -64,7 +65,7 @@ const reg = makeRegistry<ArchiveLink & { profiles: number }, ArchiveLinkDetail>(
   quickFields: () => `<div class="field" style="margin:0"><label for="alq-url">Adresse</label><input class="input" id="alq-url" name="url" autocomplete="off" required placeholder="https://www.jottacloud.com/s/…"></div>
     <div class="field" style="margin:0"><label for="alq-name">Titel</label><input class="input" id="alq-name" name="name" autocomplete="off" placeholder="Fx Nordlys 2025 – alle udvalgte"></div>
     <div class="field" style="margin:0"><label for="alq-type">Linktype</label><select class="input" id="alq-type" name="link_type">${typeOptions('album')}</select></div>
-    <div class="muted" style="font-size:12px">Fotoindeks henter intet fra linket. Nye links er ikke-offentlige.</div>`,
+    <div class="muted" style="font-size:12px">Fotoindeks henter intet fra linket. Nye links får standardsynligheden (Brugere og adgang).</div>`,
   quickCollect: (form) => ({ url: val(form, 'url'), title: val(form, 'name'), link_type: val(form, 'link_type') }),
   dupField: 'url',
   duplicates: async (url) => {
@@ -76,15 +77,15 @@ const reg = makeRegistry<ArchiveLink & { profiles: number }, ArchiveLinkDetail>(
 export const renderLinks = reg.render;
 
 function renderLink(l: ArchiveLinkDetail, box: HTMLElement, ctx: Ctx): void {
-  const facts = [`<span>${esc(store.meta?.link_types[l.link_type] ?? l.link_type)}</span>`, l.provider ? `<span>${esc(l.provider)}</span>` : '', fmtParts(l.date) ? `<span>${esc(fmtParts(l.date))}</span>` : '', l.event ? `<span><b>Begivenhed</b>${esc(l.event.name)}</span>` : '', visBadge(l.visibility)].join('');
+  const facts = [`<span>${esc(store.meta?.link_types[l.link_type] ?? l.link_type)}</span>`, l.provider ? `<span>${esc(l.provider)}</span>` : '', fmtParts(l.date) ? `<span>${esc(fmtParts(l.date))}</span>` : '', l.event ? `<span><b>Begivenhed</b>${esc(l.event.name)}</span>` : '', visBadge(l.visibility), l.deleted ? '' : shareSlot('archive_link', l.uid, l.visibility)].join('');
   const used = l.targets.length + l.images;
   box.innerHTML = `
-    ${detailHead({ kicker: `<span class="num">${esc(l.host)}</span>`, name: l.title, facts, actions: `${openLink(l.url)}<button class="btn sm" type="button" data-act="edit">Redigér</button><button class="btn sm ghost" type="button" data-act="delete">Slet link</button>` })}
+    ${detailHead({ kicker: `<span class="num">${esc(l.host)}</span>`, name: l.title, facts, actions: `${openLink(l.url)}<button class="btn sm" type="button" data-act="edit" data-need="arkivlinks">Redigér</button><button class="btn sm ghost" type="button" data-act="delete" data-need="arkivlinks">Slet link</button>` })}
     <div class="note" style="margin:0 28px;font-size:12.5px">Lagret én gang. Ændringer slår igennem på alle ${l.targets.length} ${l.targets.length === 1 ? 'profil' : 'profiler'}${l.images ? ` og ${l.images} billeder` : ''}.</div>
     <div class="section" id="al-targets">
-      <div class="section-h"><h2>Bruges på</h2><button class="btn sm" type="button" data-act="attach">+ Tilknyt profil</button></div>
+      <div class="section-h"><h2>Bruges på</h2><button class="btn sm" type="button" data-act="attach" data-need="arkivlinks">+ Tilknyt profil</button></div>
       ${l.targets.length === 0 ? '<p class="muted" style="margin:4px 0">Ikke i brug på nogen profil.</p>' : `<div class="tbl-wrap"><table class="t"><thead><tr><th>Profil</th><th>Type</th><th class="r">Nr. på profilen</th><th>Synlighed</th><th></th></tr></thead><tbody>
-        ${l.targets.map((t) => `<tr data-type="${t.type}" data-uid="${esc(t.uid)}"><td>${TARGET_PATH[t.type] ? `<a href="${esc(config.base + TARGET_PATH[t.type] + '/' + t.uid)}" data-link="${TARGET_PATH[t.type]}/${esc(t.uid)}"><b>${esc(t.name)}</b></a>` : `<b>${esc(t.name)}</b>`}${t.deleted ? ' <span class="badge">papirkurv</span>' : ''}</td><td>${esc(TARGET_LABEL[t.type])}</td><td class="r num">${t.position}</td><td>${visCell(l.visibility, rankMin(l.visibility, t.visibility))}</td><td class="r"><button class="btn sm ghost" type="button" data-detach>Fjern</button></td></tr>`).join('')}
+        ${l.targets.map((t) => `<tr data-type="${t.type}" data-uid="${esc(t.uid)}"><td>${TARGET_PATH[t.type] ? `<a href="${esc(config.base + TARGET_PATH[t.type] + '/' + t.uid)}" data-link="${TARGET_PATH[t.type]}/${esc(t.uid)}"><b>${esc(t.name)}</b></a>` : `<b>${esc(t.name)}</b>`}${t.deleted ? ' <span class="badge">papirkurv</span>' : ''}</td><td>${esc(TARGET_LABEL[t.type])}</td><td class="r num">${t.position}</td><td>${visCell(l.visibility, rankMin(l.visibility, t.visibility))}</td><td class="r"><button class="btn sm ghost" type="button" data-detach data-need="arkivlinks">Fjern</button></td></tr>`).join('')}
       </tbody></table></div>`}
       <div class="hint" style="margin-top:8px">Fjernes linket fra en profil, slettes det ikke. Linket kan først slettes, når det ikke bruges nogen steder.</div>
     </div>
@@ -135,7 +136,7 @@ export function linksSection(links: ArchiveLink[], deleted: boolean): string {
 }
 
 /** Knapper i linksektionen: tilføj (nyt eller eksisterende) og fjern fra profilen. */
-export function bindLinks(box: HTMLElement, type: 'person' | 'band' | 'organization' | 'event', uid: string, name: string, reload: () => Promise<void>, guarded: (fn: () => Promise<void>) => Promise<void>): void {
+export function bindLinks(box: HTMLElement, type: 'person' | 'band' | 'organization' | 'event' | 'motif', uid: string, name: string, reload: () => Promise<void>, guarded: (fn: () => Promise<void>) => Promise<void>): void {
   const sec = box.querySelector('#sec-links');
   sec?.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('[data-links]') as HTMLElement | null;
@@ -153,7 +154,7 @@ export function bindLinks(box: HTMLElement, type: 'person' | 'band' | 'organizat
         <div class="field"><label for="ln-url">Adresse</label><input class="input" id="ln-url" name="url" autocomplete="off" placeholder="https://www.jottacloud.com/s/…"><div id="ln-found" class="hint"></div></div>
         <div class="field"><label for="ln-title">Titel</label><input class="input" id="ln-title" name="title" placeholder="Fx Ida Marstrand – albumportræt"></div>
         <div class="grid-2"><div class="field"><label for="ln-type">Linktype</label><select class="input" id="ln-type" name="link_type">${typeOptions('album')}</select></div>
-          <div class="field"><label>Synlighed</label>${visSelect('visibility', 'ikke_offentlig')}</div></div>
+          <div class="field"><label>Synlighed</label>${visSelect('visibility', config.defaultVisibility)}</div></div>
         <p style="margin:0"><button type="button" class="btn sm" id="ln-pick">Vælg et eksisterende link …</button></p>`, 'Tilføj', async (form) => {
         if (picked) {
           await api(`/archive-links/${picked}/targets`, { method: 'POST', body: { type, target: uid } });

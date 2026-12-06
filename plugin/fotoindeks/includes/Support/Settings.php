@@ -21,6 +21,7 @@ final class Settings
             'access_preview_role'    => true,
             'preview_session_days'   => 30,
             'public_indexing'        => true,
+            'default_visibility'     => 'godkendte', // synlighed for nye registreringer, når intet andet er valgt
             'images_default_limit'   => 5,     // null = ingen grænse
             'images_shown_per_event' => 5,
             'default_sort'           => 'navn',
@@ -35,6 +36,13 @@ final class Settings
     {
         $stored = get_option(self::OPTION, []);
         return array_replace(self::defaults(), is_array($stored) ? $stored : []);
+    }
+
+    /** Synlighed for nye registreringer, når der ikke er valgt noget (standard: Kun godkendte). */
+    public static function defaultVisibility(): string
+    {
+        $v = (string) self::get('default_visibility');
+        return in_array($v, ['ikke_offentlig', 'godkendte', 'offentlig'], true) ? $v : 'godkendte';
     }
 
     public static function get(string $key): mixed
@@ -54,6 +62,12 @@ final class Settings
             if (array_key_exists($k, $d)) {
                 $out[$k] = (bool) $d[$k];
             }
+        }
+        if (array_key_exists('default_visibility', $d)) {
+            if (!in_array($d['default_visibility'], ['ikke_offentlig', 'godkendte', 'offentlig'], true)) {
+                $err('default_visibility', 'Ukendt standardsynlighed.');
+            }
+            $out['default_visibility'] = (string) $d['default_visibility'];
         }
         if (array_key_exists('preview_session_days', $d)) {
             $n = (int) $d['preview_session_days'];

@@ -1,6 +1,7 @@
 // "Registrér koncert": band, begivenhed, medlemmer og synlighed i ét panel – gemmes som én transaktion.
 // Trin 3 (fælles arkivlink) og 4 (billeder) udføres lige efter, at koncerten er gemt.
-import { api, uploadImage, type ArchiveLink, type Band } from '../api.js';
+import { api, config, importLibraryImage, uploadImage, type ArchiveLink, type Band } from '../api.js';
+import { pickFromLibrary, type LibraryChoice } from './library.js';
 import { $, $$, debounce, esc } from '../util.js';
 import { toast } from '../ui.js';
 import { navigate } from '../main.js';
@@ -11,6 +12,7 @@ interface Preset { band?: { uid: string; name: string }; event?: { uid: string; 
 
 export async function openConcert(preset: Preset): Promise<void> {
   const state: { band: { uid?: string; name: string } | null; event: { uid?: string; name: string } | null } = { band: preset.band ?? null, event: preset.event ?? null };
+  let libChoice: LibraryChoice | null = null;
 
   const body = `
     <ol class="steps">
@@ -34,9 +36,10 @@ export async function openConcert(preset: Preset): Promise<void> {
         <div class="hint">Linket gemmes én gang og knyttes til begivenheden og bandet. Findes adressen allerede, genbruges linket.</div></li>
       <li><h3>4. Billeder (valgfrit)</h3>
         <input type="file" id="cc-files" name="cc_files" accept="image/jpeg,image/png,image/webp" multiple aria-label="Billeder af bandet">
+        <div class="lib-row"><button type="button" class="btn sm" id="cc-lib">Vælg fra mediebiblioteket …</button><span class="muted" id="cc-lib-sum"></span></div>
         <div class="hint">Billederne markeres med bandet og uploades, når koncerten er gemt. Billedgrænsen gælder. Medlemmer markeres bagefter på begivenheden.</div>
         <div id="cc-log" class="upload-log" aria-live="polite"></div></li>
-      <li><h3>5. Synlighed</h3>${seg('cc_vis', [['ikke_offentlig', 'Ikke-offentlig'], ['godkendte', 'Kun godkendte'], ['offentlig', 'Offentlig']], 'ikke_offentlig')}
+      <li><h3>5. Synlighed</h3>${seg('cc_vis', [['ikke_offentlig', 'Ikke-offentlig'], ['godkendte', 'Kun godkendte'], ['offentlig', 'Offentlig']], config.defaultVisibility)}
         <div class="hint">Gælder det, der oprettes nu: nyt band, ny begivenhed, nye personer og al deltagelse. Eksisterende profiler ændres ikke.</div></li>
     </ol>`;
 
@@ -57,7 +60,7 @@ export async function openConcert(preset: Preset): Promise<void> {
     createdEvent = res.event;
     const c = res.created;
     const parts = [c.bands ? 'nyt band' : '', c.events ? 'ny begivenhed' : '', c.persons ? `${c.persons} ${c.persons === 1 ? 'ny person' : 'nye personer'}` : ''].filter(Boolean);
-    const vis = segValue(form, 'cc_vis') || 'ikke_offentlig';
+    const vis = segValue(form, 'cc_vis') || config.defaultVisibility;
     // Trin 3: fælles link.
     const url = val(form, 'cc_url');
     if (url) {
@@ -70,16 +73,18 @@ export async function openConcert(preset: Preset): Promise<void> {
     }
     // Trin 4: billeder af bandet.
     const files = ($('#cc-files', form) as HTMLInputElement).files;
-    if (files?.length) {
+    if (files?.length || libChoice?.picks.length) {
       const log = $('#cc-log', form) as HTMLElement;
       let ok = 0;
       const failed: string[] = [];
-      for (const f of Array.from(files)) {
+      for (const f of [...Array.from(files ?? []), ...(libChoice?.picks ?? [])]) {
         const li = document.createElement('div');
-        li.innerHTML = `${esc(f.name)} <progress max="100" value="0"></progress>`;
+        li.innerHTML = `${esc(f.name)} <progress max="100" ${f instanceof File ? 'value="0"' : ''}></progress>`;
         log.appendChild(li);
         try {
-          await uploadImage(f, { event: res.event, bands: [res.band], visibility: vis }, (p) => { ($('progress', li) as HTMLProgressElement).value = p; });
+          const data = { event: res.event, bands: [res.band], visibility: vis };
+          if (f instanceof File) await uploadImage(f, data, (p) => { ($('progress', li) as HTMLProgressElement).value = p; });
+          else await importLibraryImage(f.id, data, libChoice?.deleteOriginal);
           li.innerHTML = `${esc(f.name)} <span class="ok">uploadet</span>`;
           ok++;
         } catch (e) {
@@ -94,6 +99,11 @@ export async function openConcert(preset: Preset): Promise<void> {
     wide: true,
     onOpen: (form) => {
       bindSeg(form);
+      ($('#cc-lib', form) as HTMLElement).addEventListener('click', () => void pickFromLibrary().then((c) => {
+        if (!c) return;
+        libChoice = c;
+        ($('#cc-lib-sum', form) as HTMLElement).textContent = `${c.picks.length} ${c.picks.length === 1 ? 'billede' : 'billeder'} valgt`;
+      }));
       const renderBand = () => {
         const box = $('#cc-band', form) as HTMLElement;
         box.innerHTML = state.band ? `<b>${esc(state.band.name)}</b>${state.band.uid ? '' : ' <span class="tag">nyt</span>'} <button type="button" class="btn sm ghost" data-pick="band">Skift</button>` : '<button type="button" class="btn sm" data-pick="band">Vælg eller opret band …</button>';

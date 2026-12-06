@@ -5,6 +5,7 @@ namespace Fotoindeks\Preview;
 
 use Fotoindeks\Database\Db;
 use Fotoindeks\Domain\Events;
+use Fotoindeks\Domain\Motifs;
 use Fotoindeks\Domain\Participation;
 use Fotoindeks\Domain\SearchIndex;
 use Fotoindeks\Media\ImageEndpoint;
@@ -33,7 +34,8 @@ final class Preview
         'role', 'items', 'total', 'page', 'pages', 'year', 'date', 'location', 'with', 'more', 'links', 'title', 'link_type', 'w', 'h',
         'alt', 'src', 'large', 'genre', 'founded', 'dissolved', 'members', 'former', 'event_type', 'series', 'organizer', 'persons',
         'participation', 'others', 'years', 'letters', 'perspective', 'contact', 'email', 'phone', 'web', 'intro', 'counts', 'individual',
-        'results', 'query', 'categories_all', 'groups', 'host', 'list', 'person', 'band', 'event', 'photo_years', 'id_hint',
+        'original', 'results', 'query', 'categories_all', 'groups', 'host', 'list', 'person', 'band', 'event', 'photo_years', 'id_hint',
+        'motif_type', 'place', 'motifs', 'types', 'caption',
     ];
 
     private const STATUS_LABEL = [
@@ -44,10 +46,33 @@ final class Preview
 
     private static function ok(string $p): bool
     {
-        return in_array($p, ['pub', 'gk', 'admin'], true);
+        return in_array($p, ['pub', 'gk', 'admin'], true) || Perspective::groupId($p) !== null;
     }
 
-    /** "IN ('godkendte','offentlig')" for perspektivet. */
+    /** Synlighedsbetingelse for en kolonne (se Perspective::sql). */
+    private static function v(string $p, string $col, array $unlock = []): string
+    {
+        return Perspective::sql($p, $col, $unlock);
+    }
+
+    /**
+     * Adgangsgrupper har ingen cachede tal: status, antal og datoer beregnes live, så intet ikke-delt tæller med.
+     * Overskriver de cachede felter i rækken. $keys: [status, events, images, first, last] (null = findes ikke i rækken).
+     */
+    private static function withGroupFacts(array $r, string $kind, string $p, array $keys): array
+    {
+        if (Perspective::groupId($p) === null) {
+            return $r;
+        }
+        $s = \Fotoindeks\Domain\Status::live($kind, (int) $r['id'], $p);
+        foreach (['status', 'events', 'images', 'first', 'last'] as $i => $k) {
+            if ($keys[$i] !== null) {
+                $r[$keys[$i]] = $s[$k];
+            }
+        }
+        return $r;
+    }
+
     private static function in(string $p): string
     {
         $vals = Perspective::visible($p);
@@ -56,12 +81,13 @@ final class Preview
 
     private static function pre(string $p): string
     {
-        return $p === 'pub' ? 'pub_' : ($p === 'gk' ? 'gk_' : '');
+        // Grupper har ingen cachede tal; "pub_" bruges kun til sortering. Tallene beregnes live (withGroupFacts).
+        return $p === 'pub' || Perspective::groupId($p) !== null ? 'pub_' : ($p === 'gk' ? 'gk_' : '');
     }
 
     private static function gkOnly(string $p, ?string ...$vis): bool
     {
-        return $p === 'gk' && Participation::effective(...$vis) === 'godkendte';
+        return ($p === 'gk' || Perspective::groupId($p) !== null) && Participation::effective(...$vis) === 'godkendte';
     }
 
     private static function year(?string $sortDate): ?int
@@ -86,13 +112,36 @@ final class Preview
         ];
     }
 
+    /** Billedets eget link til originalen (fx Jottacloud), hvis linket er synligt i perspektivet. Billedet selv er allerede tjekket. */
+    private static function original(string $uid, string $p): array
+    {
+        global $wpdb;
+        $gid = Perspective::groupId($p);
+        $vis = self::v($p, 'a.visibility', $gid === null ? [] : array_merge([['archive_link', 'a.id'], ['event', 'a.event_id']], Perspective::imageUnlock($p)));
+        $url = $wpdb->get_var($wpdb->prepare('SELECT a.url FROM ' . Db::t('images') . ' i JOIN ' . Db::t('archive_links') . " a ON a.id = i.archive_link_id AND a.deleted_at IS NULL AND {$vis} WHERE i.uid = %s", $uid));
+        return is_string($url) && preg_match('#^https?://#i', $url) ? ['original' => $url] : [];
+    }
+
+    /** Er billedet synligt i perspektivet (bruges af billed-endpointet for adgangsgrupper)? */
+    public static function imageVisible(string $uid, string $p): bool
+    {
+        if (!self::ok($p)) {
+            return false;
+        }
+        global $wpdb;
+        return (bool) $wpdb->get_var($wpdb->prepare('SELECT 1 FROM ' . Db::t('images') . ' i WHERE i.uid = %s AND ' . self::imageVisibleSql($p), $uid));
+    }
+
     /** SQL-betingelse for et synligt billede (billede, fotografering og begivenhed) – alias i, s, e. */
     private static function imageVisibleSql(string $p): string
     {
-        $in = self::in($p);
-        return "i.deleted_at IS NULL AND i.visibility IN {$in}
-            AND (i.event_id IS NULL OR EXISTS (SELECT 1 FROM " . Db::t('events') . " ev WHERE ev.id = i.event_id AND ev.deleted_at IS NULL AND ev.visibility IN {$in}))
-            AND (i.photoshoot_id IS NULL OR EXISTS (SELECT 1 FROM " . Db::t('photoshoots') . " ps WHERE ps.id = i.photoshoot_id AND ps.deleted_at IS NULL AND ps.visibility IN {$in}))";
+        $gid = Perspective::groupId($p);
+        $iv = self::v($p, 'i.visibility', $gid === null ? [] : Perspective::imageUnlock($p));
+        $ev = self::v($p, 'ev.visibility', [['event', 'ev.id']]);
+        $ps = self::v($p, 'ps.visibility', [['event', 'ps.event_id']]);
+        return "i.deleted_at IS NULL AND {$iv}
+            AND (i.event_id IS NULL OR EXISTS (SELECT 1 FROM " . Db::t('events') . " ev WHERE ev.id = i.event_id AND ev.deleted_at IS NULL AND {$ev}))
+            AND (i.photoshoot_id IS NULL OR EXISTS (SELECT 1 FROM " . Db::t('photoshoots') . " ps WHERE ps.id = i.photoshoot_id AND ps.deleted_at IS NULL AND {$ps}))";
     }
 
     /** Kategorinavne for personer/bands (kategorier har ingen synlighed; deaktiverede vises ikke). @return array<int,list<string>> */
@@ -114,7 +163,7 @@ final class Preview
     private static function cover(string $kind, int $id, ?int $primaryId, string $p, string $alt): ?array
     {
         global $wpdb;
-        [$t, $fk] = $kind === 'person' ? ['image_persons', 'person_id'] : ['image_bands', 'band_id'];
+        [$t, $fk] = ['person' => ['image_persons', 'person_id'], 'band' => ['image_bands', 'band_id'], 'motif' => ['image_motifs', 'motif_id']][$kind];
         $vis = self::imageVisibleSql($p);
         $r = null;
         if ($primaryId) {
@@ -139,7 +188,7 @@ final class Preview
         $pre = self::pre($p);
         $per = 48;
         $page = max(1, (int) ($f['page'] ?? 1));
-        $where = ["p.deleted_at IS NULL", "p.visibility IN {$in}"];
+        $where = ["p.deleted_at IS NULL", self::v($p, 'p.visibility', [['person', 'p.id']])];
         $args = [];
         $q = Text::clean((string) ($f['q'] ?? ''));
         $ids = null;
@@ -157,8 +206,8 @@ final class Preview
         }
         if (!empty($f['year']) && (int) $f['year'] > 0) {
             // Kun synlige begivenheder og synlig deltagelse tæller (aldrig ikke-offentlige).
-            $where[] = 'EXISTS (SELECT 1 FROM ' . Db::t('event_persons') . ' x JOIN ' . Db::t('events') . " e ON e.id = x.event_id AND e.deleted_at IS NULL AND e.visibility IN {$in}
-                WHERE x.person_id = p.id AND x.visibility IN {$in} AND x.participation <> 'relateret' AND e.start_year = %d)";
+            $where[] = 'EXISTS (SELECT 1 FROM ' . Db::t('event_persons') . ' x JOIN ' . Db::t('events') . ' e ON e.id = x.event_id AND e.deleted_at IS NULL AND ' . self::v($p, 'e.visibility', [['event', 'e.id']]) . '
+                WHERE x.person_id = p.id AND ' . self::v($p, 'x.visibility', [['event', 'x.event_id'], ['person', 'x.person_id']]) . " AND x.participation <> 'relateret' AND e.start_year = %d)";
             $args[] = (int) $f['year'];
         }
         $whereSql = implode(' AND ', $where);
@@ -185,6 +234,7 @@ final class Preview
         $cats = self::categoryNames('person', array_map(static fn(array $r): int => (int) $r['id'], $rows));
         $items = [];
         foreach ($rows as $r) {
+            $r = self::withGroupFacts($r, 'person', $p, ['st', 'ec', null, 'fd', 'ld']);
             $items[] = self::personCard($r, $cats[(int) $r['id']] ?? [], $p);
         }
         return ['items' => $items, 'total' => $total, 'page' => $page, 'pages' => (int) ceil($total / $per), 'letters' => $letters, 'years' => self::years($p), 'categories_all' => self::categoriesAll()];
@@ -218,9 +268,11 @@ final class Preview
         global $wpdb;
         $in = self::in($p);
         [$t, $fk, $part] = $kind === 'person' ? ['event_persons', 'person_id', "AND x.participation <> 'relateret'"] : ['event_bands', 'band_id', ''];
+        $ev = self::v($p, 'e.visibility', [['event', 'e.id']]);
+        $xv = self::v($p, 'x.visibility', [['event', 'x.event_id'], [$kind, "x.{$fk}"]]);
         $r = $wpdb->get_row($wpdb->prepare(
-            'SELECT e.slug, e.name, e.sort_date, e.visibility FROM ' . Db::t($t) . ' x JOIN ' . Db::t('events') . " e ON e.id = x.event_id AND e.deleted_at IS NULL AND e.visibility IN {$in}
-             WHERE x.{$fk} = %d AND x.visibility IN {$in} {$part} ORDER BY e.sort_date DESC LIMIT 1",
+            'SELECT e.slug, e.name, e.sort_date, e.visibility FROM ' . Db::t($t) . ' x JOIN ' . Db::t('events') . " e ON e.id = x.event_id AND e.deleted_at IS NULL AND {$ev}
+             WHERE x.{$fk} = %d AND {$xv} {$part} ORDER BY e.sort_date DESC LIMIT 1",
             $id
         ), ARRAY_A);
         return $r ? ['name' => $r['name'], 'year' => self::year($r['sort_date']), 'url' => self::url('begivenhed', $r['slug'])] : null;
@@ -231,7 +283,7 @@ final class Preview
     {
         global $wpdb;
         $in = self::in($p);
-        return array_map('intval', $wpdb->get_col('SELECT DISTINCT start_year FROM ' . Db::t('events') . " WHERE deleted_at IS NULL AND visibility IN {$in} AND start_year IS NOT NULL ORDER BY start_year DESC") ?: []);
+        return array_map('intval', $wpdb->get_col('SELECT DISTINCT e.start_year FROM ' . Db::t('events') . ' e WHERE e.deleted_at IS NULL AND ' . self::v($p, 'e.visibility', [['event', 'e.id']]) . ' AND e.start_year IS NOT NULL ORDER BY e.start_year DESC') ?: []);
     }
 
     /** Hovedkategorier (til filterknapperne). @return list<string> */
@@ -266,11 +318,12 @@ final class Preview
         global $wpdb;
         $in = self::in($p);
         $pre = self::pre($p);
-        $r = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . Db::t('persons') . " WHERE slug = %s AND deleted_at IS NULL AND visibility IN {$in}", $slug), ARRAY_A);
+        $r = $wpdb->get_row($wpdb->prepare('SELECT p.* FROM ' . Db::t('persons') . ' p WHERE p.slug = %s AND p.deleted_at IS NULL AND ' . self::v($p, 'p.visibility', [['person', 'p.id']]), $slug), ARRAY_A);
         if (!$r) {
             return null;
         }
         $id = (int) $r['id'];
+        $r = self::withGroupFacts($r, 'person', $p, [$pre . 'status', $pre . 'event_count', $pre . 'image_count', $pre . 'first_photo_date', $pre . 'last_photo_date']);
         $cats = self::categoryNames('person', [$id])[$id] ?? [];
         $out = [
             'type' => 'person', 'slug' => $r['slug'], 'url' => self::url('person', $r['slug']), 'name' => $r['display_name'],
@@ -304,8 +357,8 @@ final class Preview
         $in = self::in($p);
         [$mt, $gt, $fk, $extra, $url] = $kind === 'band' ? ['band_memberships', 'bands', 'band_id', 'instrument', 'band'] : ['organization_memberships', 'organizations', 'organization_id', 'title', null];
         $rows = $wpdb->get_results($wpdb->prepare(
-            'SELECT g.slug, g.name, g.visibility AS gvis, m.visibility AS mvis, m.role, m.' . $extra . ' AS extra, m.start_year, m.end_year, m.is_current FROM ' . Db::t($mt) . ' m JOIN ' . Db::t($gt) . " g ON g.id = m.{$fk} AND g.deleted_at IS NULL AND g.visibility IN {$in}
-             WHERE m.person_id = %d AND m.visibility IN {$in} ORDER BY m.is_current DESC, m.start_year DESC",
+            'SELECT g.slug, g.name, g.visibility AS gvis, m.visibility AS mvis, m.role, m.' . $extra . ' AS extra, m.start_year, m.end_year, m.is_current FROM ' . Db::t($mt) . ' m JOIN ' . Db::t($gt) . " g ON g.id = m.{$fk} AND g.deleted_at IS NULL AND " . self::v($p, 'g.visibility', [[$kind, 'g.id']]) . '
+             WHERE m.person_id = %d AND ' . self::v($p, 'm.visibility', [['person', 'm.person_id'], [$kind, "m.{$fk}"]]) . ' ORDER BY m.is_current DESC, m.start_year DESC',
             $personId
         ), ARRAY_A) ?: [];
         return array_map(static fn(array $m): array => [
@@ -331,15 +384,19 @@ final class Preview
         global $wpdb;
         $in = self::in($p);
         $e = Db::t('events');
+        $ev = self::v($p, 'e.visibility', [['event', 'e.id']]);
+        $xv = self::v($p, 'x.visibility', [['event', 'x.event_id'], ['person', 'x.person_id']]);
+        $sv = self::v($p, 's.visibility', [['event', 's.event_id']]);
+        $xsv = self::v($p, 'x.visibility', [['event', 's.event_id'], ['person', 'x.person_id']]);
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT e.id, e.slug, e.name, e.sort_date, e.visibility AS evis, x.visibility AS rvis, x.participation, e.start_year, e.start_month, e.start_day, e.end_year, e.end_month, e.end_day, e.location_id
-             FROM " . Db::t('event_persons') . " x JOIN {$e} e ON e.id = x.event_id AND e.deleted_at IS NULL AND e.visibility IN {$in}
-             WHERE x.person_id = %d AND x.visibility IN {$in} AND x.participation <> 'relateret'
+             FROM " . Db::t('event_persons') . " x JOIN {$e} e ON e.id = x.event_id AND e.deleted_at IS NULL AND {$ev}
+             WHERE x.person_id = %d AND {$xv} AND x.participation <> 'relateret'
              UNION
              SELECT e.id, e.slug, e.name, e.sort_date, e.visibility AS evis, x.visibility AS rvis, x.participation, e.start_year, e.start_month, e.start_day, e.end_year, e.end_month, e.end_day, e.location_id
-             FROM " . Db::t('photoshoot_persons') . ' x JOIN ' . Db::t('photoshoots') . " s ON s.id = x.photoshoot_id AND s.deleted_at IS NULL AND s.visibility IN {$in}
-             JOIN {$e} e ON e.id = s.event_id AND e.deleted_at IS NULL AND e.visibility IN {$in}
-             WHERE x.person_id = %d AND x.visibility IN {$in} AND x.participation <> 'relateret'",
+             FROM " . Db::t('photoshoot_persons') . ' x JOIN ' . Db::t('photoshoots') . " s ON s.id = x.photoshoot_id AND s.deleted_at IS NULL AND {$sv}
+             JOIN {$e} e ON e.id = s.event_id AND e.deleted_at IS NULL AND {$ev}
+             WHERE x.person_id = %d AND {$xsv} AND x.participation <> 'relateret'",
             $personId,
             $personId
         ), ARRAY_A) ?: [];
@@ -353,9 +410,9 @@ final class Preview
         foreach ($byEvent as $eid => $r) {
             // Bands, personen var med i ved begivenheden (kun synlige bands, synlig deltagelse og synligt medlemskab).
             $with = $wpdb->get_col($wpdb->prepare(
-                'SELECT DISTINCT b.name FROM ' . Db::t('event_bands') . ' eb JOIN ' . Db::t('bands') . " b ON b.id = eb.band_id AND b.deleted_at IS NULL AND b.visibility IN {$in}
-                 JOIN " . Db::t('band_memberships') . " m ON m.band_id = b.id AND m.person_id = %d AND m.visibility IN {$in}
-                 WHERE eb.event_id = %d AND eb.visibility IN {$in}",
+                'SELECT DISTINCT b.name FROM ' . Db::t('event_bands') . ' eb JOIN ' . Db::t('bands') . ' b ON b.id = eb.band_id AND b.deleted_at IS NULL AND ' . self::v($p, 'b.visibility', [['band', 'b.id']]) . '
+                 JOIN ' . Db::t('band_memberships') . ' m ON m.band_id = b.id AND m.person_id = %d AND ' . self::v($p, 'm.visibility', [['person', 'm.person_id'], ['band', 'm.band_id']]) . '
+                 WHERE eb.event_id = %d AND ' . self::v($p, 'eb.visibility', [['event', 'eb.event_id'], ['band', 'eb.band_id']]),
                 $personId,
                 $eid
             )) ?: [];
@@ -402,7 +459,7 @@ final class Preview
         $vis = self::imageVisibleSql($p);
         $ev = $eventId === null ? 'i.event_id IS NULL' : 'i.event_id = ' . (int) $eventId;
         $rows = $wpdb->get_results($wpdb->prepare('SELECT i.uid, i.attachment_id, i.caption, i.visibility FROM ' . Db::t($t) . ' x JOIN ' . Db::t('images') . " i ON i.id = x.image_id WHERE x.{$fk} = %d AND {$ev} AND {$vis} ORDER BY x.sort_order, i.id", $id), ARRAY_A) ?: [];
-        return array_map(static fn(array $r): array => self::img($r['uid'], (int) $r['attachment_id'], $r['caption'] ?: $alt) + ['gk_only' => self::gkOnly($p, $r['visibility'])], $rows);
+        return array_map(static fn(array $r): array => self::img($r['uid'], (int) $r['attachment_id'], $r['caption'] ?: $alt) + self::original($r['uid'], $p) + ['gk_only' => self::gkOnly($p, $r['visibility'])], $rows);
     }
 
     /** Synlige arkivlinks på en profil: linket, profilen og linkets begivenhed skal alle være synlige. */
@@ -411,9 +468,10 @@ final class Preview
         global $wpdb;
         $in = self::in($p);
         $rows = $wpdb->get_results($wpdb->prepare(
-            'SELECT a.title, a.url, a.link_type, a.visibility, e.visibility AS evis FROM ' . Db::t('archive_link_targets') . ' x JOIN ' . Db::t('archive_links') . " a ON a.id = x.archive_link_id AND a.deleted_at IS NULL AND a.visibility IN {$in}
-             LEFT JOIN " . Db::t('events') . " e ON e.id = a.event_id
-             WHERE x.target_type = %s AND x.target_id = %d AND (a.event_id IS NULL OR (e.deleted_at IS NULL AND e.visibility IN {$in})) ORDER BY x.sort_order",
+            'SELECT a.title, a.url, a.link_type, a.visibility, e.visibility AS evis FROM ' . Db::t('archive_link_targets') . ' x JOIN ' . Db::t('archive_links') . ' a ON a.id = x.archive_link_id AND a.deleted_at IS NULL AND '
+                . self::v($p, 'a.visibility', [['archive_link', 'a.id'], ['event', 'a.event_id'], [$type, (string) (int) $targetId]]) . '
+             LEFT JOIN ' . Db::t('events') . ' e ON e.id = a.event_id
+             WHERE x.target_type = %s AND x.target_id = %d AND (a.event_id IS NULL OR (e.deleted_at IS NULL AND ' . self::v($p, 'e.visibility', [['event', 'e.id']]) . ')) ORDER BY x.sort_order',
             $type,
             $targetId
         ), ARRAY_A) ?: [];
@@ -434,7 +492,7 @@ final class Preview
         global $wpdb;
         $in = self::in($p);
         $pre = self::pre($p);
-        $where = "b.deleted_at IS NULL AND b.visibility IN {$in}";
+        $where = 'b.deleted_at IS NULL AND ' . self::v($p, 'b.visibility', [['band', 'b.id']]);
         $args = [];
         $q = Text::clean((string) ($f['q'] ?? ''));
         if ($q !== '') {
@@ -450,6 +508,7 @@ final class Preview
         $rows = $wpdb->get_results($args ? $wpdb->prepare($sql, ...$args) : $sql, ARRAY_A) ?: [];
         $cats = self::categoryNames('band', array_map(static fn(array $r): int => (int) $r['id'], $rows));
         $items = array_map(static function (array $r) use ($p, $cats): array {
+            $r = self::withGroupFacts($r, 'band', $p, [null, 'ec', null, 'fd', 'ld']);
             $card = ['type' => 'band', 'slug' => $r['slug'], 'url' => self::url('band', $r['slug']), 'name' => $r['name'], 'categories' => $cats[(int) $r['id']] ?? [], 'country' => $r['country_code'], 'gk_only' => self::gkOnly($p, $r['visibility']), 'basic' => (bool) (int) $r['basic_only']];
             if ($card['basic']) {
                 return $card;
@@ -468,11 +527,12 @@ final class Preview
         global $wpdb;
         $in = self::in($p);
         $pre = self::pre($p);
-        $b = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . Db::t('bands') . " WHERE slug = %s AND deleted_at IS NULL AND visibility IN {$in}", $slug), ARRAY_A);
+        $b = $wpdb->get_row($wpdb->prepare('SELECT b.* FROM ' . Db::t('bands') . ' b WHERE b.slug = %s AND b.deleted_at IS NULL AND ' . self::v($p, 'b.visibility', [['band', 'b.id']]), $slug), ARRAY_A);
         if (!$b) {
             return null;
         }
         $id = (int) $b['id'];
+        $b = self::withGroupFacts($b, 'band', $p, [null, $pre . 'event_count', $pre . 'image_count', $pre . 'first_photo_date', $pre . 'last_photo_date']);
         $out = ['type' => 'band', 'slug' => $b['slug'], 'url' => self::url('band', $b['slug']), 'name' => $b['name'], 'categories' => self::categoryNames('band', [$id])[$id] ?? [], 'country' => $b['country_code'], 'gk_only' => self::gkOnly($p, $b['visibility']), 'basic' => (bool) (int) $b['basic_only']];
         if ($out['basic']) {
             return $out;
@@ -480,8 +540,8 @@ final class Preview
         // Kun synlige medlemmer (person og medlemskab). Skjulte medlemmer tælles heller ikke (U11).
         $members = $wpdb->get_results($wpdb->prepare(
             'SELECT p.slug, p.display_name, p.visibility AS pvis, p.basic_only, m.visibility AS mvis, m.role, m.instrument, m.start_year, m.end_year, m.is_current FROM ' . Db::t('band_memberships') . ' m
-             JOIN ' . Db::t('persons') . " p ON p.id = m.person_id AND p.deleted_at IS NULL AND p.visibility IN {$in}
-             WHERE m.band_id = %d AND m.visibility IN {$in} ORDER BY m.is_current DESC, m.start_year, p.sort_name",
+             JOIN ' . Db::t('persons') . ' p ON p.id = m.person_id AND p.deleted_at IS NULL AND ' . self::v($p, 'p.visibility', [['person', 'p.id']]) . '
+             WHERE m.band_id = %d AND ' . self::v($p, 'm.visibility', [['person', 'm.person_id'], ['band', 'm.band_id']]) . ' ORDER BY m.is_current DESC, m.start_year, p.sort_name',
             $id
         ), ARRAY_A) ?: [];
         $toMember = static fn(array $m): array => ['name' => $m['display_name'], 'url' => self::url('person', $m['slug']), 'role' => trim(implode(', ', array_filter([$m['instrument'], $m['role']]))) ?: null, 'period' => self::period($m['start_year'], $m['end_year'], (bool) (int) $m['is_current']), 'gk_only' => self::gkOnly($p, $m['pvis'], $m['mvis'])];
@@ -489,13 +549,13 @@ final class Preview
         $events = [];
         foreach ($wpdb->get_results($wpdb->prepare(
             'SELECT e.id, e.slug, e.name, e.sort_date, e.visibility AS evis, x.visibility AS rvis, e.start_year, e.start_month, e.start_day, e.end_year, e.end_month, e.end_day, e.location_id FROM ' . Db::t('event_bands') . ' x
-             JOIN ' . Db::t('events') . " e ON e.id = x.event_id AND e.deleted_at IS NULL AND e.visibility IN {$in} WHERE x.band_id = %d AND x.visibility IN {$in} ORDER BY e.sort_date DESC",
+             JOIN ' . Db::t('events') . ' e ON e.id = x.event_id AND e.deleted_at IS NULL AND ' . self::v($p, 'e.visibility', [['event', 'e.id']]) . ' WHERE x.band_id = %d AND ' . self::v($p, 'x.visibility', [['event', 'x.event_id'], ['band', 'x.band_id']]) . ' ORDER BY e.sort_date DESC',
             $id
         ), ARRAY_A) ?: [] as $r) {
             $individual = $wpdb->get_col($wpdb->prepare(
-                'SELECT p.display_name FROM ' . Db::t('event_persons') . ' x JOIN ' . Db::t('persons') . " p ON p.id = x.person_id AND p.deleted_at IS NULL AND p.visibility IN {$in}
-                 JOIN " . Db::t('band_memberships') . " m ON m.person_id = p.id AND m.band_id = %d AND m.visibility IN {$in}
-                 WHERE x.event_id = %d AND x.participation = 'individuel' AND x.visibility IN {$in} GROUP BY p.id, p.display_name, p.sort_name ORDER BY p.sort_name",
+                'SELECT p.display_name FROM ' . Db::t('event_persons') . ' x JOIN ' . Db::t('persons') . ' p ON p.id = x.person_id AND p.deleted_at IS NULL AND ' . self::v($p, 'p.visibility', [['person', 'p.id']]) . '
+                 JOIN ' . Db::t('band_memberships') . ' m ON m.person_id = p.id AND m.band_id = %d AND ' . self::v($p, 'm.visibility', [['person', 'm.person_id'], ['band', 'm.band_id']]) . "
+                 WHERE x.event_id = %d AND x.participation = 'individuel' AND " . self::v($p, 'x.visibility', [['event', 'x.event_id'], ['person', 'x.person_id']]) . ' GROUP BY p.id, p.display_name, p.sort_name ORDER BY p.sort_name',
                 $id,
                 (int) $r['id']
             )) ?: [];
@@ -514,6 +574,96 @@ final class Preview
         ];
     }
 
+    // ------------------------------------------------------------------ Motiver (genrefotos m.m.)
+
+    /** Findes der mindst ét motiv, perspektivet kan se (til menuen)? */
+    public static function hasMotifs(string $p): bool
+    {
+        if (!self::ok($p)) {
+            return false;
+        }
+        global $wpdb;
+        return (bool) $wpdb->get_var('SELECT 1 FROM ' . Db::t('motifs') . ' m WHERE m.deleted_at IS NULL AND ' . self::v($p, 'm.visibility', [['motif', 'm.id']]) . ' LIMIT 1');
+    }
+
+    /** Antal synlige billeder af et motiv i perspektivet (beregnes altid live – ingen cache). */
+    private static function motifImageCount(int $id, string $p): int
+    {
+        global $wpdb;
+        return (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . Db::t('image_motifs') . ' x JOIN ' . Db::t('images') . ' i ON i.id = x.image_id WHERE x.motif_id = %d AND ' . self::imageVisibleSql($p), $id));
+    }
+
+    /** @param array<string,mixed> $f q, type */
+    public static function motifs(string $p, array $f = []): array
+    {
+        if (!self::ok($p)) {
+            return ['items' => [], 'total' => 0, 'types' => []];
+        }
+        global $wpdb;
+        $base = 'm.deleted_at IS NULL AND ' . self::v($p, 'm.visibility', [['motif', 'm.id']]);
+        $where = $base;
+        $args = [];
+        $q = Text::clean((string) ($f['q'] ?? ''));
+        if ($q !== '') {
+            $ids = [];
+            foreach (SearchIndex::find('motif', $q, 300) as $id => $m) {
+                $ids[] = (int) $id; // også emneord og sted – de er offentlige felter på et synligt motiv
+            }
+            if ($ids === []) {
+                return ['items' => [], 'total' => 0, 'types' => []];
+            }
+            $where .= ' AND m.id IN (' . Db::placeholders($ids) . ')';
+            $args = $ids;
+        }
+        $types = [];
+        $typeSql = 'SELECT m.motif_type AS t, COUNT(*) AS n FROM ' . Db::t('motifs') . " m WHERE {$where} GROUP BY m.motif_type";
+        foreach ($wpdb->get_results($args ? $wpdb->prepare($typeSql, ...$args) : $typeSql, ARRAY_A) ?: [] as $r) {
+            if (isset(Motifs::TYPES[$r['t']])) {
+                $types[] = ['slug' => $r['t'], 'name' => Motifs::TYPES[$r['t']], 'total' => (int) $r['n']];
+            }
+        }
+        if (!empty($f['type']) && isset(Motifs::TYPES[$f['type']])) {
+            $where .= ' AND m.motif_type = %s';
+            $args[] = (string) $f['type'];
+        }
+        $sql = 'SELECT m.id, m.slug, m.name, m.motif_type, m.place, m.visibility, m.primary_image_id FROM ' . Db::t('motifs') . " m WHERE {$where} ORDER BY m.sort_name";
+        $rows = $wpdb->get_results($args ? $wpdb->prepare($sql, ...$args) : $sql, ARRAY_A) ?: [];
+        $items = array_map(static fn(array $r): array => [
+            'type' => 'motif', 'slug' => $r['slug'], 'url' => self::url('motiv', $r['slug']), 'name' => $r['name'],
+            'motif_type' => Motifs::TYPES[$r['motif_type']] ?? '', 'place' => $r['place'], 'gk_only' => self::gkOnly($p, $r['visibility']),
+            'images' => self::motifImageCount((int) $r['id'], $p),
+            'image' => self::cover('motif', (int) $r['id'], $r['primary_image_id'] ? (int) $r['primary_image_id'] : null, $p, $r['name']),
+        ], $rows);
+        return ['items' => $items, 'total' => count($items), 'types' => $types];
+    }
+
+    public static function motif(string $slug, string $p): ?array
+    {
+        if (!self::ok($p)) {
+            return null;
+        }
+        global $wpdb;
+        $m = $wpdb->get_row($wpdb->prepare('SELECT m.* FROM ' . Db::t('motifs') . ' m WHERE m.slug = %s AND m.deleted_at IS NULL AND ' . self::v($p, 'm.visibility', [['motif', 'm.id']]), $slug), ARRAY_A);
+        if (!$m) {
+            return null;
+        }
+        $id = (int) $m['id'];
+        $rows = $wpdb->get_results($wpdb->prepare('SELECT i.uid, i.attachment_id, i.caption, i.visibility, i.sort_date, i.location_id FROM ' . Db::t('image_motifs') . ' x JOIN ' . Db::t('images') . ' i ON i.id = x.image_id WHERE x.motif_id = %d AND ' . self::imageVisibleSql($p) . ' ORDER BY x.sort_order, i.id LIMIT 500', $id), ARRAY_A) ?: [];
+        $images = array_map(static fn(array $r): array => self::img($r['uid'], (int) $r['attachment_id'], $r['caption'] ?: $m['name']) + self::original($r['uid'], $p)
+            + ['gk_only' => self::gkOnly($p, $r['visibility']), 'year' => self::year($r['sort_date']), 'location' => self::location($r['location_id'] ? (int) $r['location_id'] : null), 'caption' => $r['caption'] ?: null], $rows);
+        $years = array_values(array_filter(array_column($images, 'year')));
+        $tags = $wpdb->get_col($wpdb->prepare('SELECT t.name FROM ' . Db::t('motif_tags') . ' x JOIN ' . Db::t('tags') . ' t ON t.id = x.tag_id WHERE x.motif_id = %d ORDER BY t.name', $id)) ?: [];
+        return [
+            'type' => 'motif', 'slug' => $m['slug'], 'url' => self::url('motiv', $m['slug']), 'name' => $m['name'],
+            'motif_type' => Motifs::TYPES[$m['motif_type']] ?? '', 'place' => $m['place'], 'categories' => $tags, 'gk_only' => self::gkOnly($p, $m['visibility']),
+            'description' => (int) $m['description_visible'] && $m['description_public'] ? wp_strip_all_tags((string) $m['description_public']) : null,
+            'counts' => ['images' => count($images), 'first_year' => $years ? min($years) : null, 'last_year' => $years ? max($years) : null],
+            'image' => self::cover('motif', $id, $m['primary_image_id'] ? (int) $m['primary_image_id'] : null, $p, $m['name']),
+            'images' => $images,
+            'links' => self::links('motif', $id, $m['visibility'], $p),
+        ];
+    }
+
     // ------------------------------------------------------------------ Begivenheder
 
     public static function events(string $p, array $f = []): array
@@ -523,7 +673,7 @@ final class Preview
         }
         global $wpdb;
         $in = self::in($p);
-        $where = "e.deleted_at IS NULL AND e.visibility IN {$in}";
+        $where = 'e.deleted_at IS NULL AND ' . self::v($p, 'e.visibility', [['event', 'e.id']]);
         $args = [];
         if (!empty($f['year'])) {
             $where .= ' AND e.start_year = %d';
@@ -557,8 +707,8 @@ final class Preview
     {
         global $wpdb;
         $in = self::in($p);
-        $bands = $wpdb->get_col($wpdb->prepare('SELECT b.name FROM ' . Db::t('event_bands') . ' x JOIN ' . Db::t('bands') . " b ON b.id = x.band_id AND b.deleted_at IS NULL AND b.visibility IN {$in} WHERE x.event_id = %d AND x.visibility IN {$in} ORDER BY b.sort_name", $eventId)) ?: [];
-        $persons = $wpdb->get_col($wpdb->prepare('SELECT p.display_name FROM ' . Db::t('event_persons') . ' x JOIN ' . Db::t('persons') . " p ON p.id = x.person_id AND p.deleted_at IS NULL AND p.visibility IN {$in} WHERE x.event_id = %d AND x.visibility IN {$in} AND x.participation <> 'relateret' ORDER BY p.sort_name", $eventId)) ?: [];
+        $bands = $wpdb->get_col($wpdb->prepare('SELECT b.name FROM ' . Db::t('event_bands') . ' x JOIN ' . Db::t('bands') . ' b ON b.id = x.band_id AND b.deleted_at IS NULL AND ' . self::v($p, 'b.visibility', [['band', 'b.id']]) . ' WHERE x.event_id = %d AND ' . self::v($p, 'x.visibility', [['event', 'x.event_id'], ['band', 'x.band_id']]) . ' ORDER BY b.sort_name', $eventId)) ?: [];
+        $persons = $wpdb->get_col($wpdb->prepare('SELECT p.display_name FROM ' . Db::t('event_persons') . ' x JOIN ' . Db::t('persons') . ' p ON p.id = x.person_id AND p.deleted_at IS NULL AND ' . self::v($p, 'p.visibility', [['person', 'p.id']]) . ' WHERE x.event_id = %d AND ' . self::v($p, 'x.visibility', [['event', 'x.event_id'], ['person', 'x.person_id']]) . " AND x.participation <> 'relateret' ORDER BY p.sort_name", $eventId)) ?: [];
         return array_merge($bands, $persons);
     }
 
@@ -571,7 +721,7 @@ final class Preview
         $in = self::in($p);
         $e = $wpdb->get_row($wpdb->prepare(
             'SELECT e.*, t.name AS tname, s.name AS sname, s.visibility AS svis, s.deleted_at AS sdel FROM ' . Db::t('events') . ' e LEFT JOIN ' . Db::t('event_types') . ' t ON t.id = e.event_type_id
-             LEFT JOIN ' . Db::t('event_series') . " s ON s.id = e.series_id WHERE e.slug = %s AND e.deleted_at IS NULL AND e.visibility IN {$in}",
+             LEFT JOIN ' . Db::t('event_series') . ' s ON s.id = e.series_id WHERE e.slug = %s AND e.deleted_at IS NULL AND ' . self::v($p, 'e.visibility', [['event', 'e.id']]),
             $slug
         ), ARRAY_A);
         if (!$e) {
@@ -580,27 +730,27 @@ final class Preview
         $id = (int) $e['id'];
         $seriesVisible = $e['series_id'] !== null && $e['sdel'] === null && Perspective::allows($p, (string) $e['svis']);
         $bands = [];
-        foreach ($wpdb->get_results($wpdb->prepare('SELECT b.id, b.slug, b.name, b.visibility AS bvis, x.visibility AS rvis FROM ' . Db::t('event_bands') . ' x JOIN ' . Db::t('bands') . " b ON b.id = x.band_id AND b.deleted_at IS NULL AND b.visibility IN {$in} WHERE x.event_id = %d AND x.visibility IN {$in} ORDER BY b.sort_name", $id), ARRAY_A) ?: [] as $b) {
+        foreach ($wpdb->get_results($wpdb->prepare('SELECT b.id, b.slug, b.name, b.visibility AS bvis, x.visibility AS rvis FROM ' . Db::t('event_bands') . ' x JOIN ' . Db::t('bands') . ' b ON b.id = x.band_id AND b.deleted_at IS NULL AND ' . self::v($p, 'b.visibility', [['band', 'b.id']]) . ' WHERE x.event_id = %d AND ' . self::v($p, 'x.visibility', [['event', 'x.event_id'], ['band', 'x.band_id']]) . ' ORDER BY b.sort_name', $id), ARRAY_A) ?: [] as $b) {
             $bands[] = ['name' => $b['name'], 'url' => self::url('band', $b['slug']), 'gk_only' => self::gkOnly($p, $e['visibility'], $b['bvis'], $b['rvis'])];
         }
         $persons = [];
-        foreach ($wpdb->get_results($wpdb->prepare("SELECT p.slug, p.display_name, p.visibility AS pvis, x.visibility AS rvis, x.participation FROM " . Db::t('event_persons') . ' x JOIN ' . Db::t('persons') . " p ON p.id = x.person_id AND p.deleted_at IS NULL AND p.visibility IN {$in} WHERE x.event_id = %d AND x.visibility IN {$in} AND x.participation <> 'relateret' ORDER BY p.sort_name", $id), ARRAY_A) ?: [] as $r) {
+        foreach ($wpdb->get_results($wpdb->prepare('SELECT p.slug, p.display_name, p.visibility AS pvis, x.visibility AS rvis, x.participation FROM ' . Db::t('event_persons') . ' x JOIN ' . Db::t('persons') . ' p ON p.id = x.person_id AND p.deleted_at IS NULL AND ' . self::v($p, 'p.visibility', [['person', 'p.id']]) . ' WHERE x.event_id = %d AND ' . self::v($p, 'x.visibility', [['event', 'x.event_id'], ['person', 'x.person_id']]) . " AND x.participation <> 'relateret' ORDER BY p.sort_name", $id), ARRAY_A) ?: [] as $r) {
             $persons[] = ['name' => $r['display_name'], 'url' => self::url('person', $r['slug']), 'participation' => $r['participation'] === 'individuel' ? 'Individuelt' : 'I gruppe', 'gk_only' => self::gkOnly($p, $e['visibility'], $r['pvis'], $r['rvis'])];
         }
-        $orgs = array_map(static fn(array $o): array => ['name' => $o['name'], 'gk_only' => self::gkOnly($p, $e['visibility'], $o['ovis'], $o['rvis'])], $wpdb->get_results($wpdb->prepare('SELECT o.name, o.visibility AS ovis, x.visibility AS rvis FROM ' . Db::t('event_organizations') . ' x JOIN ' . Db::t('organizations') . " o ON o.id = x.organization_id AND o.deleted_at IS NULL AND o.visibility IN {$in} WHERE x.event_id = %d AND x.visibility IN {$in} ORDER BY o.sort_name", $id), ARRAY_A) ?: []);
+        $orgs = array_map(static fn(array $o): array => ['name' => $o['name'], 'gk_only' => self::gkOnly($p, $e['visibility'], $o['ovis'], $o['rvis'])], $wpdb->get_results($wpdb->prepare('SELECT o.name, o.visibility AS ovis, x.visibility AS rvis FROM ' . Db::t('event_organizations') . ' x JOIN ' . Db::t('organizations') . ' o ON o.id = x.organization_id AND o.deleted_at IS NULL AND ' . self::v($p, 'o.visibility', [['organization', 'o.id']]) . ' WHERE x.event_id = %d AND ' . self::v($p, 'x.visibility', [['event', 'x.event_id'], ['organization', 'x.organization_id']]) . ' ORDER BY o.sort_name', $id), ARRAY_A) ?: []);
         $vis = self::imageVisibleSql($p);
         $images = [];
         foreach ($wpdb->get_results($wpdb->prepare('SELECT i.id, i.uid, i.attachment_id, i.caption, i.visibility FROM ' . Db::t('images') . " i WHERE i.event_id = %d AND {$vis} ORDER BY COALESCE(i.sort_date, ''), i.id", $id), ARRAY_A) ?: [] as $r) {
             // Billedets markeringer: kun synlige personer/bands med synlig deltagelse.
             $names = array_merge(
-                $wpdb->get_col($wpdb->prepare('SELECT b.name FROM ' . Db::t('image_bands') . ' x JOIN ' . Db::t('bands') . " b ON b.id = x.band_id AND b.deleted_at IS NULL AND b.visibility IN {$in} JOIN " . Db::t('event_bands') . " eb ON eb.band_id = b.id AND eb.event_id = %d AND eb.visibility IN {$in} WHERE x.image_id = %d", $id, (int) $r['id'])) ?: [],
-                $wpdb->get_col($wpdb->prepare('SELECT p.display_name FROM ' . Db::t('image_persons') . ' x JOIN ' . Db::t('persons') . " p ON p.id = x.person_id AND p.deleted_at IS NULL AND p.visibility IN {$in} JOIN " . Db::t('event_persons') . " ep ON ep.person_id = p.id AND ep.event_id = %d AND ep.visibility IN {$in} WHERE x.image_id = %d", $id, (int) $r['id'])) ?: []
+                $wpdb->get_col($wpdb->prepare('SELECT b.name FROM ' . Db::t('image_bands') . ' x JOIN ' . Db::t('bands') . ' b ON b.id = x.band_id AND b.deleted_at IS NULL AND ' . self::v($p, 'b.visibility', [['band', 'b.id']]) . ' JOIN ' . Db::t('event_bands') . ' eb ON eb.band_id = b.id AND eb.event_id = %d AND ' . self::v($p, 'eb.visibility', [['event', 'eb.event_id'], ['band', 'eb.band_id']]) . ' WHERE x.image_id = %d', $id, (int) $r['id'])) ?: [],
+                $wpdb->get_col($wpdb->prepare('SELECT p.display_name FROM ' . Db::t('image_persons') . ' x JOIN ' . Db::t('persons') . ' p ON p.id = x.person_id AND p.deleted_at IS NULL AND ' . self::v($p, 'p.visibility', [['person', 'p.id']]) . ' JOIN ' . Db::t('event_persons') . ' ep ON ep.person_id = p.id AND ep.event_id = %d AND ' . self::v($p, 'ep.visibility', [['event', 'ep.event_id'], ['person', 'ep.person_id']]) . ' WHERE x.image_id = %d', $id, (int) $r['id'])) ?: []
             );
-            $images[] = self::img($r['uid'], (int) $r['attachment_id'], $r['caption'] ?: trim(implode(', ', $names) . ', ' . $e['name'], ', ')) + ['with' => $names, 'gk_only' => self::gkOnly($p, $r['visibility'], $e['visibility'])];
+            $images[] = self::img($r['uid'], (int) $r['attachment_id'], $r['caption'] ?: trim(implode(', ', $names) . ', ' . $e['name'], ', ')) + self::original($r['uid'], $p) + ['with' => $names, 'gk_only' => self::gkOnly($p, $r['visibility'], $e['visibility'])];
         }
         $others = [];
         if ($seriesVisible) {
-            foreach ($wpdb->get_results($wpdb->prepare('SELECT slug, name, start_year, visibility FROM ' . Db::t('events') . " WHERE series_id = %d AND id <> %d AND deleted_at IS NULL AND visibility IN {$in} ORDER BY sort_date DESC", (int) $e['series_id'], $id), ARRAY_A) ?: [] as $o) {
+            foreach ($wpdb->get_results($wpdb->prepare('SELECT o.slug, o.name, o.start_year, o.visibility FROM ' . Db::t('events') . ' o WHERE o.series_id = %d AND o.id <> %d AND o.deleted_at IS NULL AND ' . self::v($p, 'o.visibility', [['event', 'o.id']]) . ' ORDER BY o.sort_date DESC', (int) $e['series_id'], $id), ARRAY_A) ?: [] as $o) {
                 $others[] = ['name' => $o['name'], 'url' => self::url('begivenhed', $o['slug']), 'year' => $o['start_year'] ? (int) $o['start_year'] : null, 'gk_only' => self::gkOnly($p, $o['visibility'])];
             }
         }
@@ -628,6 +778,7 @@ final class Preview
             'persons' => array_slice(self::persons($p, ['q' => $q])['items'], 0, 20),
             'bands' => array_slice(self::bands($p, ['q' => $q])['items'], 0, 20),
             'events' => array_slice(self::events($p, ['q' => $q])['items'], 0, 20),
+            'motifs' => array_slice(self::motifs($p, ['q' => $q])['items'], 0, 20),
         ]];
     }
 
@@ -645,8 +796,8 @@ final class Preview
     {
         global $wpdb;
         $in = self::in('pub');
-        $urls = [home_url('/'), home_url('/bands/'), home_url('/begivenheder/')];
-        foreach (['persons' => 'person', 'bands' => 'band', 'events' => 'begivenhed'] as $t => $kind) {
+        $urls = [home_url('/'), home_url('/bands/'), home_url('/begivenheder/'), home_url('/motiver/')];
+        foreach (['persons' => 'person', 'bands' => 'band', 'events' => 'begivenhed', 'motifs' => 'motiv'] as $t => $kind) {
             foreach ($wpdb->get_col('SELECT slug FROM ' . Db::t($t) . " WHERE deleted_at IS NULL AND visibility IN {$in} ORDER BY id") ?: [] as $slug) {
                 $urls[] = self::url($kind, (string) $slug);
             }

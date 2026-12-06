@@ -57,8 +57,9 @@ final class Input
         return !empty($this->d[$k]) ? 1 : 0;
     }
 
-    public function visibility(string $k = 'visibility', string $default = 'ikke_offentlig'): string
+    public function visibility(string $k = 'visibility', ?string $default = null): string
     {
+        $default ??= Settings::defaultVisibility();
         $v = $this->d[$k] ?? $default;
         if (!in_array($v, self::VISIBILITY, true)) {
             $this->errors[$k] = 'Ukendt synlighed.';

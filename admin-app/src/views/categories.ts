@@ -14,7 +14,7 @@ export async function renderCategories(target: HTMLElement): Promise<void> {
   const rowHtml = (c: CategoryNode, child: boolean) => `<div class="cat-row ${child ? 'child' : ''} ${c.is_active ? '' : 'inactive'}" data-uid="${esc(c.uid)}">
       <div><span class="nm">${esc(c.name)}</span>${c.is_active ? '' : ' <span class="badge">deaktiveret</span>'}</div>
       <a class="num muted" href="${esc(config.base + 'personer?kategori=' + c.uid)}" data-link="personer?kategori=${esc(c.uid)}" title="Vis personerne">${fmtNum(c.person_count)} pers.</a>
-      <div class="acts">
+      <div class="acts" data-need="kategorier">
         <button class="btn sm ghost" type="button" data-act="rename">Omdøb</button>
         <button class="btn sm ghost" type="button" data-act="move">Flyt</button>
         <button class="btn sm ghost" type="button" data-act="merge">Sammenlæg</button>

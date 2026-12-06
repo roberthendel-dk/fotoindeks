@@ -11,7 +11,7 @@ if ($fi === null) {
     return;
 }
 $view = (string) $fi['view'];
-$known = ['arkiv', 'bands', 'begivenheder', 'person', 'band', 'begivenhed', 'soeg', 'kontakt', 'login', 'adgang', '404'];
+$known = ['arkiv', 'bands', 'begivenheder', 'motiver', 'person', 'band', 'begivenhed', 'motiv', 'soeg', 'kontakt', 'login', 'adgang', '404'];
 if (!in_array($view, $known, true)) {
     $view = '404';
 }

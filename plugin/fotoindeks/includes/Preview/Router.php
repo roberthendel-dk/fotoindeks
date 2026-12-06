@@ -12,10 +12,10 @@ use Fotoindeks\Support\Settings;
  * Preview-sidernes adresser og adgangskontrol. Temaet får kun det færdige, filtrerede resultat via fotoindeks_view().
  *
  *  /                       arkiv (personer, liste eller galleri)
- *  /bands/, /begivenheder/ lister
+ *  /bands/, /begivenheder/, /motiver/ lister; /motiv/{slug}/ et motiv (genrefotos m.m.)
  *  /person/{slug}/ m.fl.   profiler
  *  /soeg/?q=               søgning
- *  /kontakt/, /login/, /logout/, /adgang/{token}
+ *  /kontakt/, /login/, /logout/, /adgang/{token}, /adgang/mail/{token} (login-link fra mail)
  *  /fi-sitemap.xml         offentlige sider (kun når det er tilladt)
  *
  * Offentlig besøgende på en side kun for godkendte → login. Ikke-offentlig eller ukendt → 404 (samme svar).
@@ -25,7 +25,7 @@ final class Router
 {
     public const VAR_VIEW = 'fi_view';
     public const VAR_SLUG = 'fi_slug';
-    public const RULES_VERSION = 3;
+    public const RULES_VERSION = 5;
 
     /** @var array<string,mixed>|null */
     private static ?array $current = null;
@@ -43,6 +43,12 @@ final class Router
         add_filter('redirect_canonical', static fn($redirect) => get_query_var(self::VAR_VIEW) ? false : $redirect);
         add_filter('document_title_parts', [$this, 'title']);
         add_filter('wp_robots', static fn(array $r): array => []); // vi sætter selv robots-headeren
+        // Seneste login for brugere med egen kode (vises i administrationen).
+        add_action('wp_login', static function (string $login, \WP_User $user): void {
+            if (array_intersect(\Fotoindeks\Access\Groups::USER_ROLES, (array) $user->roles)) {
+                update_user_meta($user->ID, 'fotoindeks_last_login', gmdate('Y-m-d H:i:s'));
+            }
+        }, 10, 2);
         remove_action('wp_head', 'rest_output_link_wp_head');
         remove_action('wp_head', 'wp_oembed_add_discovery_links');
         remove_action('template_redirect', 'rest_output_link_header', 11);
@@ -55,8 +61,10 @@ final class Router
         add_rewrite_rule('^person/([^/]+)/?$', "index.php?{$v}=person&{$s}=\$matches[1]", 'top');
         add_rewrite_rule('^band/([^/]+)/?$', "index.php?{$v}=band&{$s}=\$matches[1]", 'top');
         add_rewrite_rule('^begivenhed/([^/]+)/?$', "index.php?{$v}=begivenhed&{$s}=\$matches[1]", 'top');
+        add_rewrite_rule('^motiv/([^/]+)/?$', "index.php?{$v}=motiv&{$s}=\$matches[1]", 'top');
+        add_rewrite_rule('^adgang/mail/([A-Za-z0-9_-]{43})/?$', "index.php?{$v}=adgang_mail&{$s}=\$matches[1]", 'top');
         add_rewrite_rule('^adgang/([A-Za-z0-9_-]{43})/?$', "index.php?{$v}=adgang&{$s}=\$matches[1]", 'top');
-        foreach (['bands', 'begivenheder', 'kontakt', 'login', 'logout', 'soeg'] as $page) {
+        foreach (['bands', 'begivenheder', 'motiver', 'kontakt', 'login', 'logout', 'soeg'] as $page) {
             add_rewrite_rule('^' . $page . '/?$', "index.php?{$v}={$page}", 'top');
         }
         add_rewrite_rule('^fi-sitemap\.xml$', "index.php?{$v}=sitemap", 'top');
@@ -109,6 +117,21 @@ final class Router
             $this->render('adgang', ['message' => $res], $p, 403);
             return;
         }
+        if ($view === 'adgang_mail') {
+            // Linket bruges først, når man trykker på knappen – så mailprogrammers linkscannere ikke bruger det.
+            $token = (string) get_query_var(self::VAR_SLUG);
+            if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && wp_verify_nonce((string) ($_POST['_fi'] ?? ''), 'fi_mail_login')) {
+                $res = Access::useEmailLogin($token);
+                if ($res === true) {
+                    wp_safe_redirect(home_url('/'));
+                    exit;
+                }
+                $this->render('adgang', ['message' => $res], $p, 403);
+                return;
+            }
+            $this->render('adgang', ['message' => null, 'confirm' => true, 'nonce' => wp_create_nonce('fi_mail_login'), 'action' => home_url('/adgang/mail/' . rawurlencode($token) . '/')], $p);
+            return;
+        }
         if ($view === 'sitemap') {
             $this->sitemap();
             return;
@@ -131,6 +154,9 @@ final class Router
             case 'begivenheder':
                 $data = Preview::events($p, $this->filters());
                 break;
+            case 'motiver':
+                $data = Preview::motifs($p, $this->filters());
+                break;
             case 'soeg':
                 $data = Preview::search((string) wp_unslash($_GET['q'] ?? ''), $p);
                 break;
@@ -144,7 +170,8 @@ final class Router
             case 'person':
             case 'band':
             case 'begivenhed':
-                $fn = ['person' => 'person', 'band' => 'band', 'begivenhed' => 'event'][$view];
+            case 'motiv':
+                $fn = ['person' => 'person', 'band' => 'band', 'begivenhed' => 'event', 'motiv' => 'motif'][$view];
                 $data = Preview::$fn($slug, $p);
                 if ($data === null) {
                     // Findes siden for godkendte? Så login – ellers samme svar som en ukendt adresse.
@@ -167,7 +194,7 @@ final class Router
     private function filters(): array
     {
         $f = [];
-        foreach (['q', 'kategori' => 'category', 'aar' => 'year', 'bogstav' => 'letter', 'sort' => 'sort', 'side' => 'page'] as $from => $to) {
+        foreach (['q', 'kategori' => 'category', 'aar' => 'year', 'bogstav' => 'letter', 'sort' => 'sort', 'side' => 'page', 'type' => 'type'] as $from => $to) {
             $from = is_int($from) ? $to : $from;
             if (isset($_GET[$from]) && $_GET[$from] !== '') {
                 $f[$to] = sanitize_text_field(wp_unslash((string) $_GET[$from]));
@@ -199,11 +226,12 @@ final class Router
         self::$current = [
             'view' => $view, 'data' => $data, 'perspective' => $p, 'indexable' => $indexable, 'slug' => $slug,
             'session' => Access::session() !== null || current_user_can(Capabilities::PREVIEW) || $isAdmin,
-            'admin' => $isAdmin ? ['as' => $this->asLabel(), 'hidden' => Preview::hidden($view, $slug, $p), 'invitations' => array_values(array_filter(Access::invitations(), static fn(array $i): bool => $i['state'] === 'aktiv'))] : null,
+            'admin' => $isAdmin ? ['as' => $this->asLabel(), 'hidden' => Preview::hidden($view, $slug, $p), 'invitations' => array_values(array_filter(Access::invitations(), static fn(array $i): bool => $i['state'] === 'aktiv')), 'groups' => array_map(static fn(array $g): array => ['uid' => $g['uid'], 'name' => $g['name']], \Fotoindeks\Access\Groups::all())] : null,
             'logout' => wp_nonce_url(home_url('/logout/'), 'fi_logout', 'n'),
             'system_name' => (string) Settings::get('system_name'),
             'contact' => Preview::contact($p),
             'intro' => (string) Settings::get('preview_intro'),
+            'motifs' => Preview::hasMotifs($p),
         ];
     }
 
@@ -216,12 +244,18 @@ final class Router
     private function login(string $p): void
     {
         $error = null;
+        $notice = null;
+        $method = sanitize_key((string) ($_POST['metode'] ?? 'kode'));
         $til = $this->safeTarget((string) wp_unslash($_REQUEST['til'] ?? '/'));
         if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if (!wp_verify_nonce((string) ($_POST['_fi'] ?? ''), 'fi_login')) {
                 $error = 'Siden var udløbet. Prøv igen.';
+            } elseif ($method === 'mail') {
+                $notice = Access::requestEmailLogin((string) wp_unslash($_POST['mail'] ?? ''));
             } else {
-                $res = Access::loginWithPassword((string) wp_unslash($_POST['adgangskode'] ?? ''));
+                $res = $method === 'bruger'
+                    ? Access::loginAsUser((string) wp_unslash($_POST['bruger'] ?? ''), (string) wp_unslash($_POST['brugerkode'] ?? ''))
+                    : Access::loginWithPassword((string) wp_unslash($_POST['adgangskode'] ?? ''));
                 if ($res === true) {
                     wp_safe_redirect(home_url($til));
                     exit;
@@ -230,10 +264,11 @@ final class Router
             }
         }
         $this->render('login', [
-            'error' => $error, 'til' => $til,
-            'password' => (bool) Settings::get('access_password') && Access::hasPassword(),
+            'error' => $error, 'notice' => $notice, 'method' => $method, 'til' => $til,
+            'password' => Access::passwordLoginAvailable(),
             'invitations' => (bool) Settings::get('access_invitations'),
-            'wp_login' => (bool) Settings::get('access_preview_role') ? wp_login_url(home_url($til)) : null,
+            'users' => (bool) Settings::get('access_preview_role') || get_users(['role' => \Fotoindeks\Security\Capabilities::STAFF_ROLE, 'number' => 1, 'fields' => 'ID']) !== [],
+            'mail' => Access::emailLoginAvailable(),
             'nonce' => wp_create_nonce('fi_login'),
             'public' => (bool) Settings::get('public_part_enabled'),
         ], $p, $error ? 401 : 200);
@@ -287,7 +322,7 @@ final class Router
         if ($c === null) {
             return $parts;
         }
-        $titles = ['arkiv' => 'Arkiv', 'bands' => 'Bands', 'begivenheder' => 'Begivenheder', 'kontakt' => 'Kontakt', 'login' => 'Log ind', 'soeg' => 'Søgning', '404' => 'Ikke fundet', 'adgang' => 'Adgang'];
+        $titles = ['arkiv' => 'Arkiv', 'bands' => 'Bands', 'begivenheder' => 'Begivenheder', 'motiver' => 'Motiver', 'kontakt' => 'Kontakt', 'login' => 'Log ind', 'soeg' => 'Søgning', '404' => 'Ikke fundet', 'adgang' => 'Adgang'];
         $parts['title'] = is_array($c['data']) && isset($c['data']['name']) ? (string) $c['data']['name'] : ($titles[$c['view']] ?? $parts['title'] ?? '');
         $parts['site'] = $c['system_name'];
         unset($parts['tagline']);

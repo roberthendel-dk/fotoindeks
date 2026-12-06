@@ -57,14 +57,23 @@ final class Status
         }
         $s = Db::t('photoshoots');
         $i = Db::t('images');
-        $v1 = self::visSql($perspective, 'ev.visibility', 'x.visibility');
-        $v2 = self::visSql($perspective, 'ev.visibility', 's.visibility', 'x.visibility');
-        $v3 = self::visSql($perspective, 'i.visibility');
-        $v3e = self::visSql($perspective, 'ev.visibility');
-        // Udadtil tæller et billede fra en begivenhed kun, hvis også deltagelsen i begivenheden er synlig –
-        // ellers kunne antallet afsløre en skjult deltagelse.
-        if ($perspective !== 'admin') {
-            $v3e .= ' AND EXISTS (SELECT 1 FROM ' . $rel . " r WHERE r.event_id = i.event_id AND r.{$col} = x.{$col} AND " . self::visSql($perspective, 'r.visibility') . ')';
+        if (\Fotoindeks\Support\Perspective::groupId($perspective) !== null) {
+            // Adgangsgruppe: "Kun godkendte" tæller kun, når det er delt med gruppen (begivenheden eller selve personen/bandet).
+            $g = static fn(string $col, array $u): string => \Fotoindeks\Support\Perspective::sql($perspective, $col, $u);
+            $v1 = $g('ev.visibility', [['event', 'ev.id']]) . ' AND ' . $g('x.visibility', [['event', 'x.event_id'], [$kind, "x.{$col}"]]);
+            $v2 = $g('ev.visibility', [['event', 'ev.id']]) . ' AND ' . $g('s.visibility', [['event', 's.event_id']]) . ' AND ' . $g('x.visibility', [['event', 's.event_id'], [$kind, "x.{$psCol}"]]);
+            $v3 = $g('i.visibility', \Fotoindeks\Support\Perspective::imageUnlock($perspective));
+            $v3e = $g('ev.visibility', [['event', 'ev.id']]) . ' AND EXISTS (SELECT 1 FROM ' . $rel . " r WHERE r.event_id = i.event_id AND r.{$col} = x.{$col} AND " . $g('r.visibility', [['event', 'r.event_id'], [$kind, "r.{$col}"]]) . ')';
+        } else {
+            $v1 = self::visSql($perspective, 'ev.visibility', 'x.visibility');
+            $v2 = self::visSql($perspective, 'ev.visibility', 's.visibility', 'x.visibility');
+            $v3 = self::visSql($perspective, 'i.visibility');
+            $v3e = self::visSql($perspective, 'ev.visibility');
+            // Udadtil tæller et billede fra en begivenhed kun, hvis også deltagelsen i begivenheden er synlig –
+            // ellers kunne antallet afsløre en skjult deltagelse.
+            if ($perspective !== 'admin') {
+                $v3e .= ' AND EXISTS (SELECT 1 FROM ' . $rel . " r WHERE r.event_id = i.event_id AND r.{$col} = x.{$col} AND " . self::visSql($perspective, 'r.visibility') . ')';
+            }
         }
         $sql = "SELECT ev.id AS e, ev.sort_date AS d, {$part} AS p FROM {$rel} x JOIN {$ev} ev ON ev.id = x.event_id AND ev.deleted_at IS NULL WHERE x.{$col} = %d AND {$v1}
           UNION ALL
@@ -113,6 +122,23 @@ final class Status
         }
         sort($dates);
         return ['status' => $status, 'events' => count($events), 'images' => $facts['images'], 'first' => $dates[0] ?? null, 'last' => $dates === [] ? null : $dates[count($dates) - 1]];
+    }
+
+    /**
+     * Tal og status beregnet live for et perspektiv uden cache (adgangsgrupper). Manuel overstyring vinder for personer.
+     * @return array{status:string,events:int,images:int,first:?string,last:?string}
+     */
+    public static function live(string $kind, int $id, string $perspective): array
+    {
+        $s = self::summarize(self::facts($kind, $id, $perspective));
+        if ($kind === 'person') {
+            global $wpdb;
+            $override = $wpdb->get_var($wpdb->prepare('SELECT status_override FROM ' . Db::t('persons') . ' WHERE id = %d', $id));
+            if ($override) {
+                $s['status'] = (string) $override;
+            }
+        }
+        return $s;
     }
 
     public static function computed(int $personId, string $perspective = 'admin'): string

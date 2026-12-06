@@ -4,12 +4,16 @@ export interface Config {
   restRoot: string;
   nonce: string;
   base: string;
-  user: { name: string };
+  user: { name: string; admin: boolean };
+  /** Områder, brugeren må rette i (Capabilities::AREAS). Serveren håndhæver dem; appen skjuler blot knapperne. */
+  rights: string[];
   logoutUrl: string;
   wpAdminUrl: string;
   systemName: string;
   version: string;
   downloadUrl: string;
+  /** Synlighed for nye registreringer (indstilling, standard: Kun godkendte). */
+  defaultVisibility: Visibility;
   downloadNonce: string;
 }
 
@@ -20,6 +24,18 @@ export function downloadHref(params: Record<string, string>, extra = ''): string
 }
 
 export const config: Config = JSON.parse(document.getElementById('fi-config')?.textContent ?? '{}');
+
+/** Må brugeren rette i området? */
+export function can(area: string): boolean {
+  return (config.rights ?? []).includes(area);
+}
+
+const AREAS = ['registrere', 'billeder', 'arkivlinks', 'kategorier', 'masseredigering', 'dubletter', 'import', 'eksport', 'papirkurv', 'deling', 'adgang'];
+/** Klasser på <body> for de områder, brugeren ikke har (no-billeder …), så knapperne kan skjules med CSS. */
+export function applyRightsClasses(): void {
+  for (const a of AREAS) document.body.classList.toggle('no-' + a, !can(a));
+  document.body.classList.toggle('fi-readonly', !AREAS.some((a) => can(a)));
+}
 
 export class ApiError extends Error {
   constructor(message: string, public status: number, public fields: Record<string, string> = {}) {
@@ -156,6 +172,7 @@ export interface Meta {
   sorts: Record<string, string>;
   event_types: { id: number; name: string }[];
   organization_types: { id: number; name: string }[];
+  motif_types: { id: string; name: string }[];
   participation: Record<Participation, string>;
   shoot_types: Record<string, string>;
   link_types: Record<string, string>;
@@ -227,6 +244,17 @@ export interface Band {
   deleted: boolean; created_at: string; updated_at: string;
 }
 
+export interface MotifListItem {
+  uid: string; name: string; type: string; type_name: string; place: string | null; image_count: number; visibility: Visibility; letter: string; match?: string;
+}
+
+export interface Motif {
+  uid: string; slug: string; name: string; type: string; type_name: string; place: string | null; aliases: string[]; tags: string[];
+  description_public: string | null; description_visible: boolean; notes_internal: string | null; visibility: Visibility;
+  images: { items: Image[]; primary: string | null }; archive_links: ArchiveLink[];
+  deleted: boolean; created_at: string; updated_at: string;
+}
+
 export interface OrgListItem {
   uid: string; name: string; type: string | null; country: string | null; city: string | null;
   members_current: number; event_count: number; visibility: Visibility; letter: string; match?: string;
@@ -276,7 +304,7 @@ export interface EventDetail {
   deleted: boolean; created_at: string; updated_at: string;
 }
 
-export interface LookupHit { uid: string; name: string; sub: string | null; type: 'person' | 'band' | 'organization' | 'event' | 'archive_link'; exact: boolean }
+export interface LookupHit { uid: string; name: string; sub: string | null; type: 'person' | 'band' | 'organization' | 'event' | 'archive_link' | 'motif'; exact: boolean }
 
 // ---- Fase 4: billeder og arkivlinks
 
@@ -294,7 +322,7 @@ export interface Image {
   event: { uid: string; name: string; visibility: Visibility } | null;
   photoshoot: { uid: string; name: string } | null;
   archive_link: { uid: string; title: string; url: string } | null;
-  persons: { uid: string; name: string }[]; bands: { uid: string; name: string }[]; tags: string[];
+  persons: { uid: string; name: string }[]; bands: { uid: string; name: string }[]; motifs: { uid: string; name: string }[]; tags: string[];
   notes_internal: string | null; visibility: Visibility; effective: Visibility; deleted: boolean; created_at: string;
 }
 
@@ -338,6 +366,14 @@ export function uploadImage(file: File, data: Record<string, unknown>, onProgres
     fd.append('data', JSON.stringify(data));
     xhr.send(fd);
   });
+}
+
+/** Et billede fra WordPress' mediebibliotek, der kan hentes ind i Fotoindeks. */
+export interface LibraryItem { id: number; title: string; filename: string; thumb: string | null; width: number; height: number; date: string; imported: number }
+
+/** Kopierer et billede fra mediebiblioteket ind som Fotoindeks-billede (samme data som en upload). */
+export async function importLibraryImage(id: number, data: Record<string, unknown>, deleteOriginal = false): Promise<{ image: Image; original_deleted: boolean; original_kept: string | null }> {
+  return api('/media-library/import', { method: 'POST', body: { attachment: id, data, delete_original: deleteOriginal } });
 }
 
 // ---- Fase 6: oversigter og værktøjer

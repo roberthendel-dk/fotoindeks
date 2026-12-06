@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Fotoindeks\Domain;
 
 use Fotoindeks\Database\Db;
+use Fotoindeks\Support\Settings;
 use Fotoindeks\Support\Text;
 use Fotoindeks\Support\Ulid;
 
@@ -284,7 +285,7 @@ final class Persons
             $row['slug'] = self::uniqueSlug($row['display_name']);
             $row['created_at'] = Db::now();
             $row['updated_at'] = Db::now();
-            $wpdb->insert(Db::t('persons'), $row);
+            $wpdb->insert(Db::t('persons'), $row + ['visibility' => Settings::defaultVisibility()]);
             Db::check('Personen kunne ikke oprettes');
             $id = (int) $wpdb->insert_id;
             self::writeRelations($id, $clean);
@@ -504,7 +505,7 @@ final class Persons
                     $errors['external_links'] = 'Et eksternt link er ikke en gyldig http(s)-adresse.';
                     continue;
                 }
-                $vis = in_array($l['visibility'] ?? '', self::VISIBILITY, true) ? $l['visibility'] : 'ikke_offentlig';
+                $vis = in_array($l['visibility'] ?? '', self::VISIBILITY, true) ? $l['visibility'] : Settings::defaultVisibility();
                 $links[] = ['label' => mb_substr(Text::clean((string) ($l['label'] ?? '')), 0, 120) ?: null, 'url' => esc_url_raw($url, ['http', 'https']), 'visibility' => $vis];
             }
             $out['external_links'] = $links;

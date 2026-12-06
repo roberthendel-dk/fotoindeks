@@ -8,6 +8,7 @@ import { detailHead, previewLink, dlRow, makeRegistry, repeater, stamp, std, tex
 import { openConcert } from './concert.js';
 import { avatar, bindProfileImages, profileImages } from './images.js';
 import { bindLinks, linksSection } from './links.js';
+import { shareSlot } from '../share.js';
 
 const ALIAS_TYPES: [string, string][] = [['tidligere_navn', 'Tidligere navn'], ['stavemaade', 'Stavemåde'], ['andet', 'Andet']];
 
@@ -172,7 +173,7 @@ function renderBand(b: Band, box: HTMLElement, ctx: Ctx): void {
     b.founded_year ? `<span><b>Dannet</b>${b.founded_year}</span>` : '',
     b.dissolved_year ? `<span><b>Opløst</b>${b.dissolved_year}</span>` : '',
     `<span><b>Billedgrænse</b>${esc(limitLabel(b.image_limit))}</span>`,
-    visBadge(b.visibility), b.basic_only ? '<span class="badge">kun basisoplysninger</span>' : '',
+    visBadge(b.visibility), b.basic_only ? '<span class="badge">kun basisoplysninger</span>' : '', b.deleted ? '' : shareSlot('band', b.uid, b.visibility),
   ].join('');
   const aka = b.aliases.map((a) => `${a.type === 'tidligere_navn' ? 'Tidligere navn' : 'Også'}: ${esc(a.alias)}`).join(' · ');
   const c = b.counts.admin;

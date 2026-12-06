@@ -42,6 +42,9 @@ Udviklingsmiljøet har testet alle skærme i Chrome i 390, 412 og 768 pixels bre
 | # | Test | Fremgangsmåde | Forventet |
 |---|---|---|---|
 | D1 | Invitation pr. mail | Brugere og adgang → + Ny invitation med din egen mailadresse → Send | Mailen kommer frem (tjek også spam); linket giver adgang |
+| D3 | Login-link til mail (grupper) | Opret en testgruppe med dit eget maildomæne (ikke gmail.com o.l.). Log ud, gå til /login/ → *Med din arbejdsmail* → din mail → Send login-link | Mailen kommer frem; linket viser en side med **Log ind**; efter klik ser du gruppens udvalg; samme link virker ikke igen |
+| D4 | Gruppe ser kun det delte | Del én begivenhed med testgruppen, log ind med gruppens kode i et privat vindue | Begivenheden og det offentlige vises; andre "Kun godkendte" sider giver "Ikke fundet"; tal på profiler tæller kun det delte |
+| D5 | Redaktør | Opret en testbruger som Redaktør med en kode. Log ind i et privat vindue på /admin | Personer kan oprettes og rettes; Brugere og adgang mangler i menuen; Import og Eksport mangler under Værktøjer |
 | D2 | Cron | Vent et døgn efter opsætning af cron. Se Værktøjer → Eksport og backup → Automatisk oprydning | "Seneste kørsel" er inden for det seneste døgn |
 
 ## E. Backup

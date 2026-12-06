@@ -8,6 +8,7 @@ import { outsideLine } from './bands.js';
 import { avatar, bindProfileImages, profileImages } from './images.js';
 import { bindLinks, linksSection } from './links.js';
 import type { Membership } from '../api.js';
+import { shareSlot } from '../share.js';
 
 interface Filters {
   q: string;
@@ -332,7 +333,7 @@ function renderView(p: Person): void {
         ${aka ? `<div class="aka">${aka}</div>` : ''}
         <div class="facts">
           <span>${statusDot(p.status.value)} ${esc(STATUS_LABEL[p.status.value])}${manual ? ' <span class="badge manual">manuel</span>' : ''}</span>
-          ${visBadge(p.visibility)}${p.basic_only ? '<span class="badge">kun basisoplysninger</span>' : ''}
+          ${visBadge(p.visibility)}${p.basic_only ? '<span class="badge">kun basisoplysninger</span>' : ''}${p.deleted ? '' : shareSlot('person', p.uid, p.visibility)}
         </div>
       </div>
       <div style="display:flex;gap:6px">${p.deleted ? '' : `<a class="btn sm ghost" href="/person/${encodeURIComponent(p.slug)}/" target="_blank" rel="noopener">Se i preview</a><button class="btn sm" type="button" id="d-edit" title="Redigér (E)">Redigér</button><button class="btn sm ghost" type="button" id="d-trash">Læg i papirkurv</button>`}</div>
@@ -444,7 +445,7 @@ function bindRelations(p: Person): void {
       if (kind === 'event') {
         const ev = await pickEntity(['event'], `Tilføj ${p.display_name} til en begivenhed`, { exclude: p.events.map((x) => x.event.uid) });
         if (!ev?.uid) return;
-        const ok = await formDialog(`${p.display_name} ved ${ev.name}`, `<div class="field"><label>Fotograferet</label>${segCtl('part', PART_OPTIONS, 'individuel')}</div><div class="field"><label>Synlighed for deltagelsen</label>${visSelect('visibility', 'ikke_offentlig')}</div>`, 'Tilføj', async (form) => {
+        const ok = await formDialog(`${p.display_name} ved ${ev.name}`, `<div class="field"><label>Fotograferet</label>${segCtl('part', PART_OPTIONS, 'individuel')}</div><div class="field"><label>Synlighed for deltagelsen</label>${visSelect('visibility', config.defaultVisibility)}</div>`, 'Tilføj', async (form) => {
           await api(`/events/${ev.uid}/persons`, { method: 'POST', body: { person: p.uid, participation: segVal(form, 'part') || 'individuel', visibility: (form.querySelector('[name="visibility"]') as HTMLSelectElement).value } });
         }, { onOpen: (form) => bindSeg(form) });
         if (ok) { toast('Tilføjet til begivenheden'); await reload(); }
@@ -493,7 +494,7 @@ function aliasRow(a: { alias: string; type: string } = { alias: '', type: 'tidli
   return `<div class="rep-row" data-rep="alias"><input class="input" name="alias" value="${esc(a.alias)}" aria-label="Alias"><select class="input" name="alias_type" aria-label="Type">${Object.entries(types).map(([k, v]) => `<option value="${esc(k)}" ${k === a.type ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select><button type="button" class="btn sm ghost" data-remove aria-label="Fjern">Fjern</button></div>`;
 }
 
-function linkRow(l: { label: string | null; url: string; visibility: Visibility } = { label: '', url: '', visibility: 'ikke_offentlig' }): string {
+function linkRow(l: { label: string | null; url: string; visibility: Visibility } = { label: '', url: '', visibility: config.defaultVisibility }): string {
   return `<div class="rep-row links" data-rep="link"><input class="input" name="link_label" value="${esc(l.label ?? '')}" placeholder="Fx Wikipedia" aria-label="Tekst"><input class="input" name="link_url" value="${esc(l.url)}" placeholder="https://" aria-label="Adresse" inputmode="url"><select class="input" name="link_vis" aria-label="Synlighed">${(Object.keys(VIS_LABEL) as Visibility[]).map((v) => `<option value="${v}" ${v === l.visibility ? 'selected' : ''}>${esc(VIS_LABEL[v])}</option>`).join('')}</select><button type="button" class="btn sm ghost" data-remove>Fjern</button></div>`;
 }
 

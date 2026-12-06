@@ -9,11 +9,18 @@ $_SERVER['HTTP_HOST'] = 'localhost:8890';
 $_SERVER['REQUEST_URI'] = '/';
 require getenv('WP_LOAD') ?: '/home/claude/wpdev/wordpress/wp-load.php';
 require_once ABSPATH . 'wp-admin/includes/plugin.php';
-
 if (!is_plugin_active('fotoindeks/fotoindeks.php')) {
     activate_plugin('fotoindeks/fotoindeks.php');
 }
 wp_set_current_user(1);
+// Testdataene er lavet med den strengeste standard (alt uden valgt synlighed er ikke-offentligt).
+// Til sidst sættes standarden tilbage til den, en ny installation har ("Kun godkendte").
+$fiSeedDefaultVis = get_option('fotoindeks_settings', [])['default_visibility'] ?? null;
+\Fotoindeks\Support\Settings::update(['default_visibility' => 'ikke_offentlig']);
+register_shutdown_function(static function () use ($fiSeedDefaultVis): void {
+    \Fotoindeks\Support\Settings::update(['default_visibility' => $fiSeedDefaultVis ?? \Fotoindeks\Support\Settings::defaults()['default_visibility']]);
+});
+
 
 use Fotoindeks\Domain\Persons;
 
@@ -176,7 +183,15 @@ if ((int) $wpdb->get_var('SELECT COUNT(*) FROM ' . $wpdb->prefix . 'fi_images') 
         'targets' => [['type' => 'event', 'uid' => $n25], ['type' => 'band', 'uid' => $lav], ['type' => 'person', 'uid' => $ida], ['type' => 'person', 'uid' => $jonas]]]);
     ArchiveLinks::create(['url' => 'https://www.jottacloud.com/s/eksempel-ida-portraet', 'title' => 'Ida Marstrand – albumportræt', 'link_type' => 'mappe', 'date' => ['year' => 2024], 'targets' => [['type' => 'person', 'uid' => $ida]]]);
     ArchiveLinks::create(['url' => 'https://fotograf-eksempel.dk/musik', 'title' => 'Portfolio: Musik', 'link_type' => 'galleri', 'visibility' => 'offentlig']);
-    echo "Fiktive billeder og arkivlinks oprettet\n";
+    // Almindelige billeder i WordPress' mediebibliotek (ikke Fotoindeks), som kan hentes ind.
+    require_once ABSPATH . 'wp-admin/includes/image.php';
+    foreach ([21 => 'Arkiv – scene fra 2019', 22 => 'Arkiv – backstage', 23 => 'Arkiv – publikum'] as $seed => $title) {
+        $dest = wp_upload_dir()['path'] . '/arkiv-' . $seed . '.jpg';
+        copy($scene($seed), $dest);
+        $att = wp_insert_attachment(['post_mime_type' => 'image/jpeg', 'post_title' => $title, 'post_status' => 'inherit'], $dest);
+        wp_update_attachment_metadata($att, wp_generate_attachment_metadata($att, $dest));
+    }
+    echo "Fiktive billeder og arkivlinks oprettet (og 3 billeder i mediebiblioteket)\n";
 }
 
 // ------------------------------------------------------------ Fase 5: preview (fiktive indstillinger til udvikling og test)

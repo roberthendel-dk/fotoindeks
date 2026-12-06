@@ -745,3 +745,50 @@ details.menu .menu-b .muted { padding: 4px 8px 2px; font-size: 11.5px; }
 
 @media (prefers-reduced-motion: reduce) { .app .side { transition: none; } }
 .tbl-wrap { position: relative; }
+
+/* ---- Mediebiblioteket */
+.lib-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0 4px; font-size: 12.5px; }
+.lib-sum { margin: 8px 0; }
+.lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; max-height: 52vh; overflow: auto; padding: 2px; }
+.lib-item { position: relative; display: grid; gap: 3px; padding: 6px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; font-size: 12px; background: var(--bg); }
+.lib-item:hover { border-color: var(--ink-3); }
+.lib-item.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.lib-item input { position: absolute; top: 10px; left: 10px; width: 18px; height: 18px; z-index: 1; }
+.lib-item:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lib-thumb { aspect-ratio: 4 / 3; background: var(--line-2); border-radius: 5px; overflow: hidden; }
+.lib-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lib-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-meta { font: 11px var(--mono); }
+.lib-more { text-align: center; margin-top: 8px; }
+.link-inline { display: flex; gap: 6px; align-items: center; }
+.link-inline .input { flex: 1; min-width: 0; }
+@media (max-width: 560px) { .link-inline { flex-wrap: wrap; } .link-inline .input { flex-basis: 100%; } }
+
+/* Deling med adgangsgrupper (detaljesider) */
+.share-slot:empty { display: none; }
+.share-btn { height: 24px; font-size: 12px; }
+.share-btn.on { color: var(--ok); border-color: currentColor; }
+
+/* Rettigheder: knapper til områder, brugeren ikke har, skjules (serveren afviser alligevel kaldet). */
+.no-registrere :is(#p-new, #p-bulk-btn, #d-edit, #d-trash, #d-restore, #d-clear-override, [id$="-new"][title^="Ny"], [data-action="concert"], [data-act="concert"], [data-act="add-existing"], [data-act="add-new"], [data-act="shoot"], [data-act="add"], [data-act="all-vis"], [data-act="trash"], [data-act="restore"], [data-act="edit"], [data-act="delete"], [data-rel], [data-restore^="persons/"], [data-restore^="bands/"], [data-restore^="organizations/"], [data-restore^="events/"]):not([data-need], [data-need] *),
+.no-billeder :is([data-act="upload"], #ie-trash, #ie-save, [data-restore^="images/"]),
+.no-arkivlinks :is([data-need~="arkivlinks"], [data-links="add"]),
+.no-kategorier [data-need~="kategorier"],
+.no-kategorier #c-new,
+.no-masseredigering [data-a="bulk"],
+.no-papirkurv :is([data-purge], [data-a="empty"]) { display: none !important; }
+.fi-readonly .side-foot .who::after { content: "Læseadgang"; display: block; font-size: 11px; color: var(--ink-3); }
+.fi-dialog [hidden] { display: none !important; }
+
+/* Motiver og billedarkivet */
+.ph-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+.ph-filters .search { flex: 1 1 280px; }
+.ph-filters select.input { width: auto; }
+.gcell { position: relative; }
+.gcell .gitem { width: 100%; }
+.gitem.primary .gthumb { outline: 2px solid var(--mark); outline-offset: -2px; }
+.gstar { position: absolute; bottom: 28px; right: 6px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, .45); color: #fff; font-size: 14px; line-height: 26px; cursor: pointer; opacity: .7; }
+.gstar:hover, .gstar:focus-visible, .gstar.on { opacity: 1; }
+.gstar.on { background: var(--mark); color: #111; }
+.chip.motif { border-style: dashed; }
+.no-billeder [data-need~="billeder"] { display: none !important; }

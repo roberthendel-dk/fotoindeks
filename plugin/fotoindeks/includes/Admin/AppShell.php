@@ -39,7 +39,7 @@ final class AppShell
     /** Efter login: Fotoindeks-administratorer lander i appen, hvis de ikke bad om en bestemt side. */
     public function loginRedirect(string $redirect, string $requested, $user): string
     {
-        if ($user instanceof \WP_User && $user->has_cap(Capabilities::ADMIN) && ($requested === '' || str_ends_with($requested, '/wp-admin/'))) {
+        if ($user instanceof \WP_User && ($user->has_cap(Capabilities::ADMIN) || $user->has_cap(Capabilities::ACCESS)) && ($requested === '' || str_ends_with($requested, '/wp-admin/'))) {
             return self::url();
         }
         return $redirect;
@@ -61,7 +61,7 @@ final class AppShell
             wp_safe_redirect(wp_login_url($requested));
             exit;
         }
-        if (!current_user_can(Capabilities::ADMIN)) {
+        if (!Capabilities::canAccess()) {
             status_header(403);
             header('Content-Type: text/html; charset=utf-8');
             echo '<!DOCTYPE html><html lang="da"><meta charset="utf-8"><title>Ingen adgang</title><body style="font-family:system-ui;padding:40px"><h1>Ingen adgang</h1><p>Din bruger har ikke adgang til Fotoindeks-administrationen.</p><p><a href="' . esc_url(wp_logout_url(self::url())) . '">Log ud</a></p></body></html>';
@@ -77,10 +77,12 @@ final class AppShell
             'restRoot' => esc_url_raw(rest_url('fotoindeks/v1/admin')),
             'nonce' => wp_create_nonce('wp_rest'),
             'base' => wp_make_link_relative(self::url()),
-            'user' => ['name' => $user->display_name],
+            'user' => ['name' => $user->display_name, 'admin' => Capabilities::canAdmin()],
+            'rights' => Capabilities::rights(),
             'logoutUrl' => wp_logout_url(home_url('/')),
             'wpAdminUrl' => admin_url(),
             'systemName' => (string) Settings::get('system_name'),
+            'defaultVisibility' => Settings::defaultVisibility(),
             'version' => FOTOINDEKS_VERSION,
             'downloadUrl' => esc_url_raw(\Fotoindeks\Tools\Downloads::url()),
             'downloadNonce' => wp_create_nonce(\Fotoindeks\Tools\Downloads::ACTION),

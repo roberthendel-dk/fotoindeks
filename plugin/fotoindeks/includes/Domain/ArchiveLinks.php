@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Fotoindeks\Domain;
 
 use Fotoindeks\Database\Db;
+use Fotoindeks\Support\Settings;
 use Fotoindeks\Support\Input;
 use Fotoindeks\Support\Text;
 use Fotoindeks\Support\Ulid;
@@ -15,7 +16,7 @@ use Fotoindeks\Support\Ulid;
 final class ArchiveLinks
 {
     public const TYPES = ['album' => 'Album', 'mappe' => 'Mappe', 'begivenhed' => 'Begivenhed', 'billede' => 'Enkelt billede', 'galleri' => 'Onlinegalleri', 'andet' => 'Andet'];
-    public const TARGETS = ['person' => 'persons', 'band' => 'bands', 'organization' => 'organizations', 'event' => 'events', 'photoshoot' => 'photoshoots'];
+    public const TARGETS = ['person' => 'persons', 'band' => 'bands', 'organization' => 'organizations', 'event' => 'events', 'photoshoot' => 'photoshoots', 'motif' => 'motifs'];
 
     /**
      * Normaliseret adresse: kun http(s); skema og værtsnavn med små bogstaver; uden fragment og afsluttende skråstreg.
@@ -111,7 +112,7 @@ final class ArchiveLinks
         $row['provider_id'] ??= self::provider($url);
         $uid = Db::transaction(static function () use ($wpdb, $row, $targets): string {
             $uid = Ulid::generate();
-            $wpdb->insert(Db::t('archive_links'), $row + ['uid' => $uid, 'created_at' => Db::now(), 'updated_at' => Db::now()]);
+            $wpdb->insert(Db::t('archive_links'), $row + ['visibility' => Settings::defaultVisibility()] + ['uid' => $uid, 'created_at' => Db::now(), 'updated_at' => Db::now()]);
             Db::check('Linket kunne ikke gemmes');
             self::sync((int) $wpdb->insert_id);
             foreach ($targets as $t) {
@@ -225,6 +226,7 @@ final class ArchiveLinks
             'band' => Bands::idForUid($uid),
             'organization' => Organizations::idForUid($uid),
             'event' => Events::idForUid($uid),
+            'motif' => Motifs::idForUid($uid),
             'photoshoot' => (static function () use ($uid): int {
                 global $wpdb;
                 $id = $wpdb->get_var($wpdb->prepare('SELECT id FROM ' . Db::t('photoshoots') . ' WHERE uid = %s AND deleted_at IS NULL', $uid));

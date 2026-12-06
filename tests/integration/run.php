@@ -53,8 +53,8 @@ do_action('plugins_loaded');
 do_action('init');
 global $wpdb;
 $tables = $wpdb->get_col("SHOW TABLES LIKE '{$wpdb->prefix}fi_%'");
-check('45 tabeller oprettet', count($tables) === 45, (string) count($tables));
-check('migrationsversion er 4', (int) get_option(Migrator::OPTION) === 4, (string) get_option(Migrator::OPTION));
+check('52 tabeller oprettet', count($tables) === 52, (string) count($tables));
+check('migrationsversion er 7', (int) get_option(Migrator::OPTION) === 7, (string) get_option(Migrator::OPTION));
 check('43 standardkategorier (5 + 38)', (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}fi_categories") === 43);
 check('12 begivenhedstyper og 8 organisationstyper', (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}fi_event_types") === 12 && (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}fi_organization_types") === 8);
 check('Jottacloud er standardudbyder', $wpdb->get_var("SELECT name FROM {$wpdb->prefix}fi_archive_providers WHERE is_default = 1") === 'Jottacloud');
@@ -83,6 +83,10 @@ check('preview-bruger kan ikke oprette (403)', $st === 403, (string) $st);
 check('intet blev oprettet af preview-brugeren', (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}fi_persons") === 0);
 $fiadmin = wp_insert_user(['user_login' => 'fotograf', 'user_pass' => 'fotograf-123-xyz', 'role' => 'fotoindeks_administrator']);
 wp_set_current_user($fiadmin);
+
+// Testene er skrevet til at afprøve reglerne for ikke-offentligt indhold med den strengeste standard.
+// Standarden ved en ny installation ("Kun godkendte") testes for sig i default_visibility.php.
+\Fotoindeks\Support\Settings::update(['default_visibility' => 'ikke_offentlig']);
 [$st] = rest('GET', '/persons');
 check('Fotoindeks-administrator får 200', $st === 200, (string) $st);
 
@@ -230,6 +234,22 @@ require __DIR__ . '/preview.php';
 // ------------------------------------------------------------ Fase 6: værktøjer
 wp_set_current_user($fiadmin);
 require __DIR__ . '/tools.php';
+
+// ------------------------------------------------------------ Mediebiblioteket
+wp_set_current_user($fiadmin);
+require __DIR__ . '/media_library.php';
+
+// ------------------------------------------------------------ Standardsynlighed for nye registreringer
+wp_set_current_user($fiadmin);
+require __DIR__ . '/default_visibility.php';
+
+// ------------------------------------------------------------ Adgangsgrupper
+wp_set_current_user($fiadmin);
+require __DIR__ . '/groups.php';
+wp_set_current_user($fiadmin);
+require __DIR__ . '/rights.php';
+wp_set_current_user($fiadmin);
+require __DIR__ . '/motifs.php';
 
 // ------------------------------------------------------------ Fase 7: sikkerhed
 require __DIR__ . '/security.php';

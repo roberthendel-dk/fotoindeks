@@ -36,7 +36,7 @@ def step(name, fn):
         print("ok   ", name)
     except Exception as e:  # noqa: BLE001
         errors.append(name)
-        print("FEJL ", name, "→", str(e).splitlines()[0][:200])
+        print("FEJL ", name, "→", (str(e).splitlines() or [repr(e)])[0][:200])
         try:
             print("      url:", page.url, "| liste:", page.inner_text("#p-list")[:200].replace("\n", " / "))
             page.screenshot(path=f"{OUT}/fejl-{len(errors)}.png")

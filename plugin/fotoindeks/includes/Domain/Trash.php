@@ -21,6 +21,7 @@ final class Trash
         'organizations' => ['kind' => 'organization', 'label' => 'Organisation', 'name' => 'name'],
         'events' => ['kind' => 'event', 'label' => 'Begivenhed', 'name' => 'name'],
         'images' => ['kind' => 'image', 'label' => 'Billede', 'name' => 'caption'],
+        'motifs' => ['kind' => 'motif', 'label' => 'Motiv', 'name' => 'name'],
     ];
 
     public static function list(): array
@@ -65,6 +66,7 @@ final class Trash
             'organizations' => Organizations::restore($uid),
             'events' => Events::restore($uid),
             'images' => Images::restore($uid),
+            'motifs' => Motifs::restore($uid),
             default => throw new ValidationError('Ukendt type.', ['type' => 'ugyldig']),
         };
         if (in_array($type, ['persons', 'bands'], true)) {
@@ -143,13 +145,21 @@ final class Trash
                         Status::refreshBand((int) $b);
                     }
                     break;
+                case 'motifs':
+                    // Billederne bevares; de mister kun markeringen med motivet.
+                    foreach (['motif_aliases', 'motif_tags', 'image_motifs'] as $t) {
+                        $del($t, ['motif_id' => $id]);
+                    }
+                    $wpdb->delete(Db::t('access_grants'), ['target_type' => 'motif', 'target_id' => $id]);
+                    break;
                 case 'images':
                     $attachment = (int) $row['attachment_id'];
                     $persons = $wpdb->get_col($wpdb->prepare('SELECT person_id FROM ' . Db::t('image_persons') . ' WHERE image_id = %d', $id)) ?: [];
                     $bands = $wpdb->get_col($wpdb->prepare('SELECT band_id FROM ' . Db::t('image_bands') . ' WHERE image_id = %d', $id)) ?: [];
-                    foreach (['image_persons', 'image_bands', 'image_tags'] as $t) {
+                    foreach (['image_persons', 'image_bands', 'image_motifs', 'image_tags'] as $t) {
                         $del($t, ['image_id' => $id]);
                     }
+                    $wpdb->update(Db::t('motifs'), ['primary_image_id' => null], ['primary_image_id' => $id]);
                     $wpdb->update(Db::t('persons'), ['primary_image_id' => null], ['primary_image_id' => $id]);
                     $wpdb->update(Db::t('bands'), ['primary_image_id' => null], ['primary_image_id' => $id]);
                     foreach ($persons as $p) {

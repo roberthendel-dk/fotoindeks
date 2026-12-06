@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Fotoindeks\Domain;
 
 use Fotoindeks\Database\Db;
+use Fotoindeks\Support\Settings;
 use Fotoindeks\Support\Input;
 use Fotoindeks\Support\Text;
 use Fotoindeks\Support\Ulid;
@@ -219,7 +220,7 @@ final class Events
             global $wpdb;
             $uid = Ulid::generate();
             $row = self::resolveRefs($clean) + ['uid' => $uid, 'slug' => Places::uniqueSlug('events', $clean['row']['name']), 'created_at' => Db::now(), 'updated_at' => Db::now()];
-            $wpdb->insert(Db::t('events'), $row);
+            $wpdb->insert(Db::t('events'), $row + ['visibility' => Settings::defaultVisibility()]);
             Db::check('Begivenheden kunne ikke oprettes');
             $id = (int) $wpdb->insert_id;
             self::writeTags($id, $clean);

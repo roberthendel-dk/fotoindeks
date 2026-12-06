@@ -17,8 +17,8 @@ use Fotoindeks\Media\Storage;
 final class Backup
 {
     public const FORMAT = 'fotoindeks-backup';
-    private const SKIP = ['preview_sessions', 'login_attempts', 'search_index'];
-    private const SECRET_COLUMNS = ['preview_invitations' => ['token_hash']];
+    private const SKIP = ['preview_sessions', 'login_attempts', 'search_index', 'email_logins'];
+    private const SECRET_COLUMNS = ['preview_invitations' => ['token_hash'], 'access_groups' => ['password_hash']]; // koder kommer aldrig med i en sikkerhedskopi
     /** Kolonner, der peger frem på tabeller, som gendannes senere (fremmednøgle til images). Sættes til sidst. */
     private const DEFERRED = ['persons' => ['primary_image_id'], 'bands' => ['primary_image_id']];
 
@@ -228,6 +228,10 @@ final class Backup
         }
         foreach (array_map('intval', $wpdb->get_col('SELECT id FROM ' . Db::t('events') . ' WHERE deleted_at IS NULL') ?: []) as $id) {
             SearchIndex::syncEvent($id);
+            $n++;
+        }
+        foreach (array_map('intval', $wpdb->get_col('SELECT id FROM ' . Db::t('motifs') . ' WHERE deleted_at IS NULL') ?: []) as $id) {
+            SearchIndex::syncMotif($id);
             $n++;
         }
         foreach (array_map('intval', $wpdb->get_col('SELECT id FROM ' . Db::t('event_series') . ' WHERE deleted_at IS NULL') ?: []) as $id) {

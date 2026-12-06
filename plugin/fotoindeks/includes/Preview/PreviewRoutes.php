@@ -29,7 +29,7 @@ final class PreviewRoutes
                     if ($data === null) {
                         return new WP_Error('fotoindeks_not_found', 'Ikke fundet.', ['status' => 404]);
                     }
-                    $res = new WP_REST_Response(Preview::whitelist($data + ['perspective' => $p === 'gk' ? 'godkendt' : 'offentlig']));
+                    $res = new WP_REST_Response(Preview::whitelist($data + ['perspective' => $p === 'gk' ? 'godkendt' : (Perspective::groupId($p) !== null ? 'gruppe' : 'offentlig')]));
                     $res->header('Cache-Control', 'private, no-store');
                     $res->header('X-Robots-Tag', 'noindex');
                     return $res;
@@ -40,6 +40,8 @@ final class PreviewRoutes
         $r('/archive', static fn(WP_REST_Request $q, string $p): array => Preview::persons($p, self::filters($q)));
         $r('/bands', static fn(WP_REST_Request $q, string $p): array => Preview::bands($p, self::filters($q)));
         $r('/events', static fn(WP_REST_Request $q, string $p): array => Preview::events($p, self::filters($q)));
+        $r('/motifs', static fn(WP_REST_Request $q, string $p): array => Preview::motifs($p, self::filters($q)));
+        $r('/motif' . $slug, static fn(WP_REST_Request $q, string $p): ?array => Preview::motif((string) $q['slug'], $p));
         $r('/person' . $slug, static fn(WP_REST_Request $q, string $p): ?array => Preview::person((string) $q['slug'], $p));
         $r('/band' . $slug, static fn(WP_REST_Request $q, string $p): ?array => Preview::band((string) $q['slug'], $p));
         $r('/event' . $slug, static fn(WP_REST_Request $q, string $p): ?array => Preview::event((string) $q['slug'], $p));
@@ -51,7 +53,7 @@ final class PreviewRoutes
     private static function filters(WP_REST_Request $q): array
     {
         $f = [];
-        foreach (['q', 'category', 'year', 'letter', 'sort', 'page'] as $k) {
+        foreach (['q', 'category', 'year', 'letter', 'sort', 'page', 'type'] as $k) {
             $v = $q->get_param($k);
             if ($v !== null && $v !== '') {
                 $f[$k] = sanitize_text_field((string) $v);

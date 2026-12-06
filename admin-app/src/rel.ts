@@ -1,5 +1,5 @@
 // Fælles byggesten til relationer: datoer, perioder, synlighed, vælgere og dialoger.
-import { api, type DateParts, type ImageLimit, type LookupHit, type Membership, type Participation, type Visibility } from './api.js';
+import { api, config, type DateParts, type ImageLimit, type LookupHit, type Membership, type Participation, type Visibility } from './api.js';
 import { $, $$, debounce, esc } from './util.js';
 import { VIS_LABEL, visBadge } from './ui.js';
 import { store } from './main.js';
@@ -132,7 +132,7 @@ export function formDialog(title: string, body: string, confirmLabel: string, on
   });
 }
 
-const TYPE_LABEL: Record<LookupHit['type'], string> = { person: 'person', band: 'band', organization: 'organisation', event: 'begivenhed', archive_link: 'arkivlink' };
+const TYPE_LABEL: Record<LookupHit['type'], string> = { person: 'person', band: 'band', organization: 'organisation', event: 'begivenhed', archive_link: 'arkivlink', motif: 'motiv' };
 
 export interface Picked { uid?: string; name: string; type: LookupHit['type'] }
 
@@ -204,7 +204,7 @@ export function membershipFields(kind: 'band' | 'organization', m: Partial<Membe
     </div>
     <div class="grid-2">${dateInputs('start', m?.start ?? null, 'Fra')}${dateInputs('end', m?.end ?? null, 'Til')}</div>
     <label class="check"><input type="checkbox" name="is_current" ${m?.is_current ?? true ? 'checked' : ''}> Nuværende ${kind === 'band' ? 'medlem' : 'tilknytning'} <span class="muted">(fjernes automatisk, når der er en slutdato)</span></label>
-    <div class="grid-2" style="margin-top:10px"><div class="field"><label>Synlighed</label>${visSelect('visibility', m?.visibility ?? 'ikke_offentlig')}</div>
+    <div class="grid-2" style="margin-top:10px"><div class="field"><label>Synlighed</label>${visSelect('visibility', m?.visibility ?? config.defaultVisibility)}</div>
       <div class="field"><label for="m-notes">Noter</label><input class="input" id="m-notes" name="notes" value="${esc(m?.notes ?? '')}"></div></div>
     <div class="hint">Skifter personen rolle, så afslut det gamle medlemskab og opret et nyt. Så bevares historikken.</div>`;
 }

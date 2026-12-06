@@ -1,6 +1,7 @@
 // Billeder: håndtering pr. profil og begivenhed (upload, genbrug, markeringer, grænse, rækkefølge, primært billede),
 // galleri på begivenheden og redigering af et enkelt billede.
-import { api, uploadImage, type ArchiveLink, type EventDetail, type Image, type LimitStatus, type TargetImages, type Visibility } from '../api.js';
+import { pickFromLibrary, type LibraryPick } from './library.js';
+import { api, config, importLibraryImage, uploadImage, type ArchiveLink, type EventDetail, type Image, type LimitStatus, type TargetImages, type Visibility } from '../api.js';
 import { $, $$, esc } from '../util.js';
 import { confirmDialog, toast, VIS_LABEL, visBadge } from '../ui.js';
 import { bindLimit, dateInputs, formDialog, limitInputs, pickEntity, readDate, readLimit, splitList, val, visSelect } from '../rel.js';
@@ -72,7 +73,8 @@ export async function openImageManager(kind: Kind, target: { uid: string; name: 
       ${limitInputs({ mode: levelMine.mode, value: levelMine.value }, limitHint + ' At sænke grænsen sletter ingen billeder.')}</details>
     <label class="drop" id="im-drop"><input type="file" id="im-files" accept="image/jpeg,image/png,image/webp" multiple hidden>
       <b>Træk billeder hertil, eller vælg filer</b><span class="muted">JPEG, PNG og WebP. Upload én version, fx 1600–2000 px. WordPress laver selv de mindre størrelser, og GPS-data fjernes.</span>
-      <span class="muted">Nye billeder får synligheden ${visSelect('im-newvis', 'ikke_offentlig', 'Synlighed for nye billeder')}</span></label>
+      <span class="muted">Nye billeder får synligheden ${visSelect('im-newvis', config.defaultVisibility, 'Synlighed for nye billeder')}</span></label>
+    <div class="lib-row"><button type="button" class="btn" id="im-lib">Vælg fra mediebiblioteket …</button><span class="muted">Hent billeder, der allerede ligger i WordPress.</span></div>
     <div class="hint">Rækkefølgen bestemmer, hvilke billeder profilen viser først (${shown} vises, resten under “Vis alle”). Træk for at flytte, eller brug pilene.</div>
     <div class="igrid" id="im-grid" role="list" aria-label="Billeder af ${esc(target.name)}"></div>
     <div id="im-uploads" class="igrid"></div>
@@ -207,14 +209,18 @@ export async function openImageManager(kind: Kind, target: { uid: string; name: 
       const files = $('#im-files', form) as HTMLInputElement;
       const drop = $('#im-drop', form) as HTMLElement;
       const up = $('#im-uploads', form) as HTMLElement;
-      const handle = async (list: FileList | File[]) => {
-        for (const f of Array.from(list)) {
+      const handle = async (list: FileList | File[] | LibraryPick[], deleteOriginal = false) => {
+        for (const f of Array.from(list as ArrayLike<File | LibraryPick>)) {
+          const fromLib = !(f instanceof File);
           const row = document.createElement('div');
           row.className = 'itile uploading';
-          row.innerHTML = `<div class="ithumb"><span class="muted">${esc(f.name)}</span></div><div class="ibody"><progress max="100" value="0" aria-label="Uploader ${esc(f.name)}"></progress><div class="muted msg" style="font-size:12px">Uploader …</div></div>`;
+          row.innerHTML = `<div class="ithumb">${fromLib && f.thumb ? `<img src="${esc(f.thumb)}" alt="">` : `<span class="muted">${esc(f.name)}</span>`}</div><div class="ibody"><progress max="100" ${fromLib ? '' : 'value="0"'} aria-label="${fromLib ? 'Henter' : 'Uploader'} ${esc(f.name)}"></progress><div class="muted msg" style="font-size:12px">${fromLib ? 'Henter fra mediebiblioteket …' : 'Uploader …'}</div></div>`;
           up.appendChild(row);
           try {
-            const img = await uploadImage(f, { event: event.uid, [kind === 'person' ? 'persons' : 'bands']: [target.uid], visibility: val(form, 'im-newvis') || 'ikke_offentlig' }, (p) => { ($('progress', row) as HTMLProgressElement).value = p; });
+            const data = { event: event.uid, [kind === 'person' ? 'persons' : 'bands']: [target.uid], visibility: val(form, 'im-newvis') || config.defaultVisibility };
+            const img = fromLib
+              ? await importLibraryImage(f.id, data, deleteOriginal).then((r) => { if (deleteOriginal && r.original_kept) toast(`${f.name}: originalen blev ikke slettet. ${r.original_kept}`); return r.image; })
+              : await uploadImage(f, data, (p) => { ($('progress', row) as HTMLProgressElement).value = p; });
             row.remove();
             uploaded++;
             items.set(img.uid, mk(img));
@@ -229,6 +235,7 @@ export async function openImageManager(kind: Kind, target: { uid: string; name: 
         }
       };
       files.addEventListener('change', () => { if (files.files) void handle(files.files); files.value = ''; });
+      ($('#im-lib', form) as HTMLElement).addEventListener('click', () => void pickFromLibrary().then((c) => { if (c) void handle(c.picks, c.deleteOriginal); }));
       drop.addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); drop.classList.add('over'); } });
       drop.addEventListener('dragleave', () => drop.classList.remove('over'));
       drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer?.files.length) void handle(e.dataTransfer.files); });
@@ -278,9 +285,11 @@ export async function editImage(uid: string): Promise<boolean> {
   const img = await api<Image>('/images/' + uid);
   const persons = new Map(img.persons.map((p) => [p.uid, p.name]));
   const bands = new Map(img.bands.map((b) => [b.uid, b.name]));
+  const motifs = new Map((img.motifs ?? []).map((m) => [m.uid, m.name]));
   let link: { uid: string; title: string } | null = img.archive_link ? { uid: img.archive_link.uid, title: img.archive_link.title } : null;
+  let linkUrl = img.archive_link?.url ?? '';
   let trashed = false;
-  const chips = () => [...[...persons].map(([u, n]) => `<span class="chip">${esc(n)} <button type="button" data-rm-p="${esc(u)}" aria-label="Fjern ${esc(n)}">×</button></span>`), ...[...bands].map(([u, n]) => `<span class="chip"><b>${esc(n)}</b> <span class="muted">band</span> <button type="button" data-rm-b="${esc(u)}" aria-label="Fjern ${esc(n)}">×</button></span>`)].join('') + '<button type="button" class="chip add" data-add-tag>+ Markér</button>';
+  const chips = () => [...[...persons].map(([u, n]) => `<span class="chip">${esc(n)} <button type="button" data-rm-p="${esc(u)}" aria-label="Fjern ${esc(n)}">×</button></span>`), ...[...bands].map(([u, n]) => `<span class="chip"><b>${esc(n)}</b> <span class="muted">band</span> <button type="button" data-rm-b="${esc(u)}" aria-label="Fjern ${esc(n)}">×</button></span>`), ...[...motifs].map(([u, n]) => `<span class="chip motif">${esc(n)} <span class="muted">motiv</span> <button type="button" data-rm-m="${esc(u)}" aria-label="Fjern ${esc(n)}">×</button></span>`)].join('') + '<button type="button" class="chip add" data-add-tag>+ Markér</button>';
   const ok = await formDialog('Billede', `
     <div class="img-edit"><div class="ithumb big">${imgTag(img, 'mellem')}</div><div>
       <div class="muted" style="font-size:12px">${img.event ? `${esc(img.event.name)}${img.photoshoot ? ' · ' + esc(img.photoshoot.name) : ''}` : 'Uden begivenhed'} · ${img.width}×${img.height}</div>
@@ -288,13 +297,25 @@ export async function editImage(uid: string): Promise<boolean> {
       <div class="field"><label for="ie-cap">Billedtekst</label><input class="input" id="ie-cap" name="caption" value="${esc(img.caption ?? '')}"></div>
       ${dateInputs('date', img.date, 'Dato (tom = begivenhedens)')}
       <div class="field"><label>Synlighed</label>${visSelect('visibility', img.visibility)}${img.effective !== img.visibility ? ` <span class="muted" style="font-size:12px">Gælder: ${esc(VIS_LABEL[img.effective].toLowerCase())} (begivenheden er strengere)</span>` : ''}</div>
-      <div class="field"><label for="ie-tags">Tags</label><input class="input" id="ie-tags" name="tags" value="${esc(img.tags.join(', '))}" placeholder="Adskil med komma"></div>
-      <div class="field"><label>Link til originalen</label><div style="display:flex;gap:6px;align-items:center"><span id="ie-link">${link ? `<b>${esc(link.title)}</b>` : '<span class="muted">Intet</span>'}</span><button type="button" class="btn sm" id="ie-link-pick">Vælg …</button><button type="button" class="btn sm ghost" id="ie-link-clear">Fjern</button></div></div>
+      <div class="field"><label for="ie-tags">Emneord (tags)</label><input class="input" id="ie-tags" name="tags" value="${esc(img.tags.join(', '))}" placeholder="Fx regn, efterår, bymidte – adskil med komma"></div>
+      ${img.event ? '' : `<div class="field"><label for="ie-loc">Sted</label><input class="input" id="ie-loc" name="location" value="${esc(img.location ?? '')}" placeholder="Fx Axeltorv, Næstved"><div class="hint">Skriv “sted, by” eller kun byen.</div></div>`}
+      <div class="field"><label for="ie-url">Link til originalen (fx i Jottacloud)</label>
+        <div class="link-inline"><input class="input" id="ie-url" name="link_url" type="url" inputmode="url" autocomplete="off" value="${esc(img.archive_link?.url ?? '')}" placeholder="https://www.jottacloud.com/s/…">
+          <a class="btn sm ghost" id="ie-open" href="${esc(img.archive_link?.url ?? '#')}" target="_blank" rel="noopener noreferrer" ${img.archive_link ? '' : 'hidden'}>Åbn ↗</a>
+          <button type="button" class="btn sm" id="ie-link-pick">Vælg eksisterende …</button></div>
+        <div class="hint" id="ie-link-hint">${img.archive_link ? `Arkivlink: <b>${esc(img.archive_link.title)}</b>. Indsætter du en anden adresse, får billedet sit eget link – andre billeder med samme link ændres ikke.` : 'Indsæt adressen på netop dette billede (eller albummet), fx et delingslink fra Jottacloud. Tom = intet link.'}</div></div>
       <div class="field"><label for="ie-notes">Interne noter</label><input class="input" id="ie-notes" name="notes_internal" value="${esc(img.notes_internal ?? '')}"></div>
       <p style="margin:0"><a class="btn sm ghost" href="${esc(abs(img.url.fuld))}" target="_blank" rel="noopener">Åbn i fuld størrelse</a> <button type="button" class="btn sm ghost" id="ie-trash">Læg i papirkurv</button></p>
     </div></div>`, 'Gem', async (form) => {
     if (trashed) return;
-    await api('/images/' + uid, { method: 'PUT', body: { caption: val(form, 'caption'), date: readDate(form, 'date'), visibility: val(form, 'visibility'), tags: splitList(val(form, 'tags')), notes_internal: val(form, 'notes_internal'), persons: [...persons.keys()], bands: [...bands.keys()], archive_link: link?.uid ?? null } });
+    // Link: uændret adresse beholder linket; en ny adresse giver billedet sit eget link (en kendt adresse genbruges).
+    const url = val(form, 'link_url').trim();
+    if (!url) link = null;
+    else if (url !== linkUrl) {
+      const l = await api<ArchiveLink & { existing: boolean }>('/archive-links', { method: 'POST', body: { url, title: val(form, 'caption') || `${img.event?.name ?? 'Billede'} – enkelt billede`, link_type: 'billede', visibility: val(form, 'visibility') } });
+      link = { uid: l.uid, title: l.title };
+    }
+    await api('/images/' + uid, { method: 'PUT', body: { caption: val(form, 'caption'), date: readDate(form, 'date'), visibility: val(form, 'visibility'), tags: splitList(val(form, 'tags')), notes_internal: val(form, 'notes_internal'), persons: [...persons.keys()], bands: [...bands.keys()], motifs: [...motifs.keys()], archive_link: link?.uid ?? null, ...(img.event ? {} : { location: placeFromText(val(form, 'location')) }) } });
   }, {
     wide: true,
     onOpen: (form) => {
@@ -306,15 +327,37 @@ export async function editImage(uid: string): Promise<boolean> {
         const rb = t.closest('[data-rm-b]') as HTMLElement | null;
         if (rp) persons.delete(rp.dataset.rmP!);
         if (rb) bands.delete(rb.dataset.rmB!);
+        const rm = t.closest('[data-rm-m]') as HTMLElement | null;
+        if (rm) motifs.delete(rm.dataset.rmM!);
         if (t.closest('[data-add-tag]')) {
-          void pickEntity(['person', 'band'], 'Markér på billedet', { exclude: [...persons.keys(), ...bands.keys()] }).then((p) => {
-            if (p?.uid) { (p.type === 'band' ? bands : persons).set(p.uid, p.name); box.innerHTML = chips(); }
+          void pickEntity(['person', 'band', 'motif'], 'Markér på billedet', { exclude: [...persons.keys(), ...bands.keys(), ...motifs.keys()] }).then((p) => {
+            if (p?.uid) { (p.type === 'band' ? bands : p.type === 'motif' ? motifs : persons).set(p.uid, p.name); box.innerHTML = chips(); }
           });
         }
         box.innerHTML = chips();
       });
-      ($('#ie-link-pick', form) as HTMLElement).addEventListener('click', () => void chooseLink().then((l) => { if (l) { link = l; ($('#ie-link', form) as HTMLElement).innerHTML = `<b>${esc(l.title)}</b>`; } }));
-      ($('#ie-link-clear', form) as HTMLElement).addEventListener('click', () => { link = null; ($('#ie-link', form) as HTMLElement).innerHTML = '<span class="muted">Intet</span>'; });
+      const urlIn = $('#ie-url', form) as HTMLInputElement;
+      const open = $('#ie-open', form) as HTMLAnchorElement;
+      const hint = $('#ie-link-hint', form) as HTMLElement;
+      const syncOpen = () => { const ok = /^https?:\/\/\S+$/i.test(urlIn.value.trim()); open.hidden = !ok; if (ok) open.href = urlIn.value.trim(); };
+      urlIn.addEventListener('input', () => {
+        syncOpen();
+        const v = urlIn.value.trim();
+        if (!v) { hint.textContent = 'Billedet gemmes uden link.'; return; }
+        if (v === linkUrl) return;
+        void api<{ link: ArchiveLink | null }>('/archive-links/check', { query: { url: v } }).then((r) => {
+          hint.innerHTML = r.link ? `Adressen findes allerede som <b>${esc(r.link.title)}</b> og genbruges.` : 'Der oprettes et nyt arkivlink til dette billede, når du gemmer.';
+        }).catch(() => undefined);
+      });
+      ($('#ie-link-pick', form) as HTMLElement).addEventListener('click', () => void pickEntity(['archive_link'], 'Vælg arkivlink').then(async (p) => {
+        if (!p?.uid) return;
+        const l = await api<ArchiveLink>('/archive-links/' + p.uid);
+        link = { uid: l.uid, title: l.title };
+        linkUrl = l.url;
+        urlIn.value = l.url;
+        syncOpen();
+        hint.innerHTML = `Arkivlink: <b>${esc(l.title)}</b>.`;
+      }));
       ($('#ie-trash', form) as HTMLElement).addEventListener('click', () => void (async () => {
         if (!(await confirmDialog('Læg billedet i papirkurven?', 'Billedet fjernes fra alle profiler, men kan gendannes. Filen slettes ikke.', 'Læg i papirkurv', true))) return;
         await api('/images/' + uid, { method: 'DELETE' });
@@ -327,11 +370,19 @@ export async function editImage(uid: string): Promise<boolean> {
   return ok;
 }
 
+/** "Axeltorv, Næstved" → { name, city }; "Næstved" → { city }. Tom = intet sted. */
+export function placeFromText(s: string): { name: string; city: string } | null {
+  const t = s.trim();
+  if (!t) return null;
+  const i = t.lastIndexOf(',');
+  return i > 0 ? { name: t.slice(0, i).trim(), city: t.slice(i + 1).trim() } : { name: '', city: t };
+}
+
 // ---------------------------------------------------------------- Begivenhedens billeder
 
 /** Galleri til begivenhedssiden. */
 export function eventGallery(e: EventDetail): string {
-  if (e.images.length === 0) return '<p class="muted" style="margin:4px 0">Ingen billeder endnu. Upload herfra, eller via en deltagers “Billeder / grænse”.</p>';
+  if (e.images.length === 0) return '<p class="muted" style="margin:4px 0">Ingen billeder endnu. Tilføj herfra – upload eller hent fra mediebiblioteket – eller via en deltagers “Billeder / grænse”.</p>';
   return `<div class="gallery">${e.images.map((img) => `<button type="button" class="gitem" data-img="${esc(img.uid)}" title="${esc(img.caption ?? '')}">
       <span class="gthumb">${imgTag(img)}</span>
       <span class="gmeta">${esc([...img.bands, ...img.persons].map((x) => x.name).join(', ') || 'Ingen markeret')}</span>
@@ -341,26 +392,33 @@ export function eventGallery(e: EventDetail): string {
 /** Upload til begivenheden med valgte deltagere markeret på alle filerne. */
 export async function eventUpload(e: EventDetail): Promise<number> {
   let done = 0;
+  let libChoice: { picks: LibraryPick[]; deleteOriginal: boolean } | null = null;
   const people = [...e.bands.map((b) => ({ uid: b.band.uid, name: b.band.name, kind: 'band' as const, l: b.limit })), ...e.persons.map((p) => ({ uid: p.person.uid, name: p.person.name, kind: 'person' as const, l: p.limit }))];
-  await formDialog(`Upload billeder til ${e.name}`, `
+  await formDialog(`Tilføj billeder til ${e.name}`, `
     <div class="field"><label>Markér på alle billederne</label>${people.length ? `<div class="checks">${people.map((x) => `<label class="check"><input type="checkbox" name="who" value="${x.kind}:${esc(x.uid)}"> ${x.kind === 'band' ? '<b>' + esc(x.name) + '</b>' : esc(x.name)} <span class="muted num">${esc(limitText(x.l))}</span></label>`).join('')}</div>` : '<p class="muted">Ingen deltagere endnu – billederne uploades uden markeringer.</p>'}</div>
-    <div class="grid-2"><div class="field"><label>Synlighed</label>${visSelect('visibility', 'ikke_offentlig')}</div>
+    <div class="grid-2"><div class="field"><label>Synlighed</label>${visSelect('visibility', config.defaultVisibility)}</div>
       ${e.photoshoots.length ? `<div class="field"><label for="eu-shoot">Fotografering</label><select class="input" id="eu-shoot" name="photoshoot"><option value="">Ingen</option>${e.photoshoots.map((s) => `<option value="${esc(s.uid)}">${esc(s.name)}</option>`).join('')}</select></div>` : ''}</div>
     <div class="field"><label for="eu-files">Filer</label><input type="file" id="eu-files" name="files" accept="image/jpeg,image/png,image/webp" multiple></div>
-    <div id="eu-log" class="upload-log" aria-live="polite"></div>`, 'Upload', async (form) => {
+    <div class="lib-row"><button type="button" class="btn" id="eu-lib">Vælg fra mediebiblioteket …</button><span class="muted" id="eu-lib-sum">Eller hent billeder, der allerede ligger i WordPress.</span></div>
+    <div id="eu-log" class="upload-log" aria-live="polite"></div>`, 'Tilføj', async (form) => {
     const input = $('#eu-files', form) as HTMLInputElement;
-    if (!input.files?.length) throw new Error('Vælg en eller flere filer.');
+    if (!input.files?.length && !libChoice?.picks.length) throw new Error('Vælg filer, eller vælg billeder fra mediebiblioteket.');
     const who = $$('input[name="who"]:checked', form).map((c) => (c as HTMLInputElement).value.split(':'));
     const data = { event: e.uid, photoshoot: val(form, 'photoshoot') || undefined, visibility: val(form, 'visibility'), persons: who.filter(([k]) => k === 'person').map(([, u]) => u), bands: who.filter(([k]) => k === 'band').map(([, u]) => u) };
     const log = $('#eu-log', form) as HTMLElement;
     const failed: string[] = [];
-    for (const f of Array.from(input.files)) {
+    for (const f of [...Array.from(input.files ?? []), ...(libChoice?.picks ?? [])]) {
       const li = document.createElement('div');
-      li.innerHTML = `${esc(f.name)} <progress max="100" value="0"></progress>`;
+      li.innerHTML = `${esc(f.name)} <progress max="100" ${f instanceof File ? 'value="0"' : ''}></progress>`;
       log.appendChild(li);
       try {
-        await uploadImage(f, data, (p) => { ($('progress', li) as HTMLProgressElement).value = p; });
-        li.innerHTML = `${esc(f.name)} <span class="ok">uploadet</span>`;
+        if (f instanceof File) {
+          await uploadImage(f, data, (p) => { ($('progress', li) as HTMLProgressElement).value = p; });
+          li.innerHTML = `${esc(f.name)} <span class="ok">uploadet</span>`;
+        } else {
+          const r = await importLibraryImage(f.id, data, libChoice?.deleteOriginal);
+          li.innerHTML = `${esc(f.name)} <span class="ok">hentet fra mediebiblioteket${r.original_deleted ? ', originalen slettet' : ''}</span>${r.original_kept ? ` <span class="muted">Originalen blev ikke slettet: ${esc(r.original_kept)}</span>` : ''}`;
+        }
         done++;
       } catch (err) {
         li.innerHTML = `${esc(f.name)} <span class="err">${esc((err as Error).message)}</span>`;
@@ -368,8 +426,19 @@ export async function eventUpload(e: EventDetail): Promise<number> {
       }
     }
     input.value = '';
-    if (failed.length) throw new Error(`${done} uploadet, ${failed.length} afvist. Se listen.`);
-  }, { wide: true });
+    libChoice = null;
+    ($('#eu-lib-sum', form) as HTMLElement).textContent = 'Eller hent billeder, der allerede ligger i WordPress.';
+    if (failed.length) throw new Error(`${done} gemt, ${failed.length} afvist. Se listen.`);
+  }, {
+    wide: true,
+    onOpen: (form) => {
+      ($('#eu-lib', form) as HTMLElement).addEventListener('click', () => void pickFromLibrary().then((c) => {
+        if (!c) return;
+        libChoice = c;
+        ($('#eu-lib-sum', form) as HTMLElement).textContent = `${c.picks.length} ${c.picks.length === 1 ? 'billede' : 'billeder'} valgt fra mediebiblioteket${c.deleteOriginal ? ' (originalerne slettes bagefter)' : ''}.`;
+      }));
+    },
+  });
   return done;
 }
 
@@ -411,4 +480,84 @@ export function bindProfileImages(box: HTMLElement, kind: Kind, target: { uid: s
 export function avatar(ti: TargetImages, initials: string): string {
   const g = ti.groups.flatMap((x) => x.images).find((i) => i.uid === ti.primary);
   return g ? `<div class="av big photo ithumb" aria-hidden="true">${imgTag(g, 'lille')}</div>` : `<div class="av ini big" aria-hidden="true">${esc(initials)}</div>`;
+}
+
+// ---------------------------------------------------------------- Løse billeder og motiver (genrefotos)
+
+/**
+ * Upload uden begivenhed: genrefotos, steder, natur m.m. Fælles dato, sted, emneord og motiver for alle filerne.
+ * Med `motif` er motivet valgt på forhånd.
+ */
+export async function looseUpload(motif: { uid: string; name: string } | null = null): Promise<number> {
+  let done = 0;
+  let libChoice: { picks: LibraryPick[]; deleteOriginal: boolean } | null = null;
+  const motifs = new Map<string, string>(motif ? [[motif.uid, motif.name]] : []);
+  const chips = () => [...motifs].map(([u, n]) => `<span class="chip motif">${esc(n)} <button type="button" data-rm-m="${esc(u)}" aria-label="Fjern ${esc(n)}">×</button></span>`).join('') + '<button type="button" class="chip add" data-add-m>+ Motiv</button>';
+  await formDialog(motif ? `Tilføj billeder til ${motif.name}` : 'Upload løse billeder', `
+    <p class="hint" style="margin-top:0">Billeder uden begivenhed – fx genrefotos, steder, natur og stemninger. Det, du skriver her, gælder alle filerne og kan rettes pr. billede bagefter.</p>
+    <div class="field"><label>Motiver</label><div class="chips" id="lu-chips">${chips()}</div><div class="hint">Valgfrit. Uden motiv findes billedet med emneord, sted og dato under Billeder.</div></div>
+    <div class="field"><label for="lu-tags">Emneord (tags)</label><input class="input" id="lu-tags" name="tags" placeholder="Fx regn, efterår, bymidte – adskil med komma"></div>
+    <div class="grid-2"><div class="field"><label for="lu-loc">Sted</label><input class="input" id="lu-loc" name="location" placeholder="Fx Axeltorv, Næstved"></div>
+      <div class="field"><label>Synlighed</label>${visSelect('visibility', config.defaultVisibility)}</div></div>
+    ${dateInputs('date', null, 'Dato (valgfri)')}
+    <div class="field"><label for="lu-cap">Billedtekst</label><input class="input" id="lu-cap" name="caption" placeholder="Valgfri – samme tekst på alle"></div>
+    <div class="field"><label for="lu-files">Filer</label><input type="file" id="lu-files" name="files" accept="image/jpeg,image/png,image/webp" multiple></div>
+    <div class="lib-row"><button type="button" class="btn" id="lu-lib">Vælg fra mediebiblioteket …</button><span class="muted" id="lu-lib-sum">Eller hent billeder, der allerede ligger i WordPress.</span></div>
+    <div id="lu-log" class="upload-log" aria-live="polite"></div>`, 'Tilføj', async (form) => {
+    const input = $('#lu-files', form) as HTMLInputElement;
+    if (!input.files?.length && !libChoice?.picks.length) throw new Error('Vælg filer, eller vælg billeder fra mediebiblioteket.');
+    const date = readDate(form, 'date');
+    const data: Record<string, unknown> = { visibility: val(form, 'visibility'), motifs: [...motifs.keys()], tags: splitList(val(form, 'tags')), caption: val(form, 'caption') || undefined, location: placeFromText(val(form, 'location')) ?? undefined };
+    if (date.year) data.date = date;
+    const log = $('#lu-log', form) as HTMLElement;
+    const failed: string[] = [];
+    for (const f of [...Array.from(input.files ?? []), ...(libChoice?.picks ?? [])]) {
+      const li = document.createElement('div');
+      li.innerHTML = `${esc(f.name)} <progress max="100" ${f instanceof File ? 'value="0"' : ''}></progress>`;
+      log.appendChild(li);
+      try {
+        if (f instanceof File) {
+          await uploadImage(f, data, (p) => { ($('progress', li) as HTMLProgressElement).value = p; });
+          li.innerHTML = `${esc(f.name)} <span class="ok">uploadet</span>`;
+        } else {
+          const r = await importLibraryImage(f.id, data, libChoice?.deleteOriginal);
+          li.innerHTML = `${esc(f.name)} <span class="ok">hentet fra mediebiblioteket${r.original_deleted ? ', originalen slettet' : ''}</span>`;
+        }
+        done++;
+      } catch (err) {
+        li.innerHTML = `${esc(f.name)} <span class="err">${esc((err as Error).message)}</span>`;
+        failed.push(f.name);
+      }
+    }
+    input.value = '';
+    libChoice = null;
+    if (failed.length) throw new Error(`${done} gemt, ${failed.length} afvist. Se listen.`);
+  }, {
+    wide: true,
+    onOpen: (form) => {
+      const box = $('#lu-chips', form) as HTMLElement;
+      box.addEventListener('click', (e) => {
+        const t = e.target as HTMLElement;
+        const rm = t.closest('[data-rm-m]') as HTMLElement | null;
+        if (rm) { motifs.delete(rm.dataset.rmM!); box.innerHTML = chips(); }
+        if (t.closest('[data-add-m]')) void pickEntity(['motif'], 'Vælg motiv', { exclude: [...motifs.keys()] }).then((p) => { if (p?.uid) { motifs.set(p.uid, p.name); box.innerHTML = chips(); } });
+      });
+      ($('#lu-lib', form) as HTMLElement).addEventListener('click', () => void pickFromLibrary().then((c) => {
+        if (!c) return;
+        libChoice = c;
+        ($('#lu-lib-sum', form) as HTMLElement).textContent = `${c.picks.length} ${c.picks.length === 1 ? 'billede' : 'billeder'} valgt fra mediebiblioteket${c.deleteOriginal ? ' (originalerne slettes bagefter)' : ''}.`;
+      }));
+    },
+  });
+  return done;
+}
+
+/** Billedgitter (motivets billeder og billedarkivet). Klik retter billedet; ★ gør det til motivets forsidebillede. */
+export function imageGrid(images: Image[], opts: { primary?: string | null; star?: boolean } = {}): string {
+  if (images.length === 0) return '';
+  return `<div class="gallery">${images.map((img) => `<div class="gcell"><button type="button" class="gitem${img.uid === opts.primary ? ' primary' : ''}" data-img="${esc(img.uid)}" title="${esc(img.caption ?? '')}">
+      <span class="gthumb">${imgTag(img)}</span>
+      <span class="gmeta">${esc([img.caption, img.location, img.sort_date?.slice(0, 4).replace(/^0000$/, '')].filter(Boolean).join(', ') || [...img.motifs, ...img.persons].map((x) => x.name).join(', ') || 'Uden billedtekst')}</span>
+      <span class="gvis">${visBadge(img.effective)}${img.tags.length ? ` <span class="muted" style="font-size:11px">${esc(img.tags.slice(0, 3).join(', '))}</span>` : ''}</span></button>
+      ${opts.star ? `<button type="button" class="gstar${img.uid === opts.primary ? ' on' : ''}" data-star="${esc(img.uid)}" data-need="billeder" title="${img.uid === opts.primary ? 'Forsidebillede' : 'Gør til forsidebillede'}" aria-label="Forsidebillede">★</button>` : ''}</div>`).join('')}</div>`;
 }
