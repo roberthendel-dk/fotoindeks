@@ -5,6 +5,7 @@ import { confirmDialog, toast, visBadge } from '../ui.js';
 import { store } from '../main.js';
 import { dateInputs, fmtParts, formDialog, pickEntity, readDate, seg, segValue, val, visCell, visSelect } from '../rel.js';
 import { detailHead, makeRegistry, stamp, type Ctx } from './registry.js';
+import { shareSlot } from '../share.js';
 
 const TARGET_LABEL: Record<string, string> = { person: 'Person', band: 'Band', organization: 'Organisation', event: 'Begivenhed', photoshoot: 'Fotografering' };
 const TARGET_PATH: Record<string, string> = { person: 'personer', band: 'bands', organization: 'organisationer', event: 'begivenheder' };
@@ -76,7 +77,7 @@ const reg = makeRegistry<ArchiveLink & { profiles: number }, ArchiveLinkDetail>(
 export const renderLinks = reg.render;
 
 function renderLink(l: ArchiveLinkDetail, box: HTMLElement, ctx: Ctx): void {
-  const facts = [`<span>${esc(store.meta?.link_types[l.link_type] ?? l.link_type)}</span>`, l.provider ? `<span>${esc(l.provider)}</span>` : '', fmtParts(l.date) ? `<span>${esc(fmtParts(l.date))}</span>` : '', l.event ? `<span><b>Begivenhed</b>${esc(l.event.name)}</span>` : '', visBadge(l.visibility)].join('');
+  const facts = [`<span>${esc(store.meta?.link_types[l.link_type] ?? l.link_type)}</span>`, l.provider ? `<span>${esc(l.provider)}</span>` : '', fmtParts(l.date) ? `<span>${esc(fmtParts(l.date))}</span>` : '', l.event ? `<span><b>Begivenhed</b>${esc(l.event.name)}</span>` : '', visBadge(l.visibility), l.deleted ? '' : shareSlot('archive_link', l.uid, l.visibility)].join('');
   const used = l.targets.length + l.images;
   box.innerHTML = `
     ${detailHead({ kicker: `<span class="num">${esc(l.host)}</span>`, name: l.title, facts, actions: `${openLink(l.url)}<button class="btn sm" type="button" data-act="edit">Redigér</button><button class="btn sm ghost" type="button" data-act="delete">Slet link</button>` })}

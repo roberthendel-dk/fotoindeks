@@ -333,6 +333,30 @@ final class Routes
             return ['sent' => true];
         });
 
+        // ---- Adgangsgrupper, deling og brugere med egen kode
+        $G = \Fotoindeks\Access\Groups::class;
+        $r('/groups', 'GET', static fn(): array => $G::all());
+        $r('/groups', 'POST', static fn(WP_REST_Request $q): WP_REST_Response => new WP_REST_Response($G::save(null, self::body($q)), 201));
+        $r("/groups/{$U}", 'PUT', static fn(WP_REST_Request $q): array => $G::save((string) $q['uid'], self::body($q)));
+        $r("/groups/{$U}", 'DELETE', static function (WP_REST_Request $q) use ($G): array {
+            $G::delete((string) $q['uid']);
+            return $G::all();
+        });
+        $r("/groups/{$U}/shares", 'GET', static fn(WP_REST_Request $q): array => $G::shares((string) $q['uid']));
+        $T = '(?P<type>person|band|organization|event|archive_link)';
+        $r("/shares/{$T}/{$U}", 'GET', static fn(WP_REST_Request $q): array => ['groups' => $G::sharedWith((string) $q['type'], (string) $q['uid'])]);
+        $r("/shares/{$T}/{$U}", 'PUT', static function (WP_REST_Request $q) use ($G): array {
+            $b = self::body($q);
+            return ['groups' => $G::setShares((string) $q['type'], (string) $q['uid'], array_values((array) ($b['groups'] ?? [])), !empty($b['with_participants']))];
+        });
+        $r('/users', 'GET', static fn(): array => $G::users());
+        $r('/users', 'POST', static fn(WP_REST_Request $q): WP_REST_Response => new WP_REST_Response($G::saveUser(null, self::body($q)), 201));
+        $r('/users/(?P<id>\d+)', 'PUT', static fn(WP_REST_Request $q): array => $G::saveUser((int) $q['id'], self::body($q)));
+        $r('/users/(?P<id>\d+)', 'DELETE', static function (WP_REST_Request $q) use ($G): array {
+            $G::deleteUser((int) $q['id']);
+            return $G::users();
+        });
+
         $r('/lookup', 'GET', static fn(WP_REST_Request $q): array => Lookup::find((string) $q->get_param('type'), (string) $q->get_param('q'), max(1, min(20, (int) ($q->get_param('limit') ?: 8)))));
         $r('/search', 'GET', static fn(WP_REST_Request $q): array => Lookup::everything((string) $q->get_param('q')));
     }

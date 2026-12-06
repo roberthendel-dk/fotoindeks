@@ -17,8 +17,8 @@ use Fotoindeks\Media\Storage;
 final class Backup
 {
     public const FORMAT = 'fotoindeks-backup';
-    private const SKIP = ['preview_sessions', 'login_attempts', 'search_index'];
-    private const SECRET_COLUMNS = ['preview_invitations' => ['token_hash']];
+    private const SKIP = ['preview_sessions', 'login_attempts', 'search_index', 'email_logins'];
+    private const SECRET_COLUMNS = ['preview_invitations' => ['token_hash'], 'access_groups' => ['password_hash']]; // koder kommer aldrig med i en sikkerhedskopi
     /** Kolonner, der peger frem på tabeller, som gendannes senere (fremmednøgle til images). Sættes til sidst. */
     private const DEFERRED = ['persons' => ['primary_image_id'], 'bands' => ['primary_image_id']];
 

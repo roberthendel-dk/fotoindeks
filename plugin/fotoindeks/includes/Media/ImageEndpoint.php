@@ -71,7 +71,9 @@ final class ImageEndpoint
         $size = (string) ($wp->query_vars[self::VAR_SIZE] ?? 'lille');
         $perspective = Perspective::current();
         $img = self::lookup((string) $uid);
-        $allowed = $img !== null && ($perspective === 'admin' || (!$img['deleted'] && Perspective::allows($perspective, $img['visibility'])));
+        $allowed = $img !== null && ($perspective === 'admin' || (!$img['deleted'] && (Perspective::allows($perspective, $img['visibility'])
+            // Adgangsgruppe: "Kun godkendte" kun, hvis billedet er delt med gruppen (via begivenhed, person eller band).
+            || (Perspective::groupId($perspective) !== null && \Fotoindeks\Preview\Preview::imageVisible((string) $uid, $perspective)))));
         $path = $allowed ? Storage::path($img['attachment'], $size) : null;
 
         header('X-Content-Type-Options: nosniff');

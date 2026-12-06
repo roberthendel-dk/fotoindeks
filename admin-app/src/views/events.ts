@@ -8,6 +8,7 @@ import { detailHead, previewLink, makeRegistry, stamp, std, textSection, type Ct
 import { openConcert } from './concert.js';
 import { bindMissing, editImage, eventGallery, eventUpload, openImageManager } from './images.js';
 import { bindLinks, linksSection } from './links.js';
+import { shareSlot } from '../share.js';
 
 function typeOptions(selected: number | null = null): string {
   return (store.meta?.event_types ?? []).map((t) => `<option value="${t.id}" ${t.id === selected ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
@@ -122,7 +123,7 @@ function renderEvent(e: EventDetail, box: HTMLElement, ctx: Ctx): void {
     e.location ? `<span>${esc(e.location.label)}</span>` : '',
     e.organizer ? `<span><b>Arrangør</b>${esc(e.organizer)}</span>` : '',
     `<span><b>Billedgrænse</b>${esc(limitText)}</span>`,
-    visBadge(e.visibility),
+    visBadge(e.visibility), e.deleted ? '' : shareSlot('event', e.uid, e.visibility),
   ].join('');
   const inBand = new Set<string>();
   for (const b of e.bands) for (const m of b.members) if (m.participation) inBand.add(m.uid);

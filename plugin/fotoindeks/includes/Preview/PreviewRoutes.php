@@ -29,7 +29,7 @@ final class PreviewRoutes
                     if ($data === null) {
                         return new WP_Error('fotoindeks_not_found', 'Ikke fundet.', ['status' => 404]);
                     }
-                    $res = new WP_REST_Response(Preview::whitelist($data + ['perspective' => $p === 'gk' ? 'godkendt' : 'offentlig']));
+                    $res = new WP_REST_Response(Preview::whitelist($data + ['perspective' => $p === 'gk' ? 'godkendt' : (Perspective::groupId($p) !== null ? 'gruppe' : 'offentlig')]));
                     $res->header('Cache-Control', 'private, no-store');
                     $res->header('X-Robots-Tag', 'noindex');
                     return $res;

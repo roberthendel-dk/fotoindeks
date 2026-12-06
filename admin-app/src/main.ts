@@ -12,6 +12,7 @@ import { renderLinks } from './views/links.js';
 import { renderAccess } from './views/access.js';
 import { renderLists } from './views/lists.js';
 import { renderTools } from './views/tools.js';
+import { watchShares } from './share.js';
 
 export const store: { meta: Meta | null; categories: CategoryNode[] } = { meta: null, categories: [] };
 
@@ -153,4 +154,5 @@ async function boot(): Promise<void> {
   await route();
 }
 
+watchShares();
 void boot();

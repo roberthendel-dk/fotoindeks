@@ -7,6 +7,7 @@ import { categoryChecks, checked, readCategories, seg, segValue, splitList, val,
 import { detailHead, dlRow, makeRegistry, repeater, stamp, std, textSection, type Ctx } from './registry.js';
 import { addMember, bindMembers, categoryOptions, memberRows } from './bands.js';
 import { bindLinks, linksSection } from './links.js';
+import { shareSlot } from '../share.js';
 
 const aliasRow = (a = '') => `<div class="rep-row" data-rep="alias" style="grid-template-columns:1fr auto"><input class="input" name="alias" value="${esc(a)}" aria-label="Andet navn"><button type="button" class="btn sm ghost" data-remove>Fjern</button></div>`;
 
@@ -76,7 +77,7 @@ export const renderOrganizations = reg.render;
 
 function renderOrg(o: Organization, box: HTMLElement, ctx: Ctx): void {
   const reload = () => ctx.refresh(o.uid);
-  const facts = [o.type ? `<span>${esc(o.type.name)}</span>` : '', o.city ? `<span>${esc(o.city)}</span>` : '', o.country ? `<span>${esc(countryName(o.country))}</span>` : '', visBadge(o.visibility), o.basic_only ? '<span class="badge">kun basisoplysninger</span>' : ''].join('');
+  const facts = [o.type ? `<span>${esc(o.type.name)}</span>` : '', o.city ? `<span>${esc(o.city)}</span>` : '', o.country ? `<span>${esc(countryName(o.country))}</span>` : '', visBadge(o.visibility), o.basic_only ? '<span class="badge">kun basisoplysninger</span>' : '', o.deleted ? '' : shareSlot('organization', o.uid, o.visibility)].join('');
   box.innerHTML = `
     ${detailHead({ kicker: esc(o.categories.map((x) => x.name).join(', ') || 'Organisation'), name: o.name, aka: o.aliases.map((a) => 'Også: ' + esc(a)).join(' · '), facts, initials: initials(o.name), actions: std(o) })}
     <div class="section" id="o-members">

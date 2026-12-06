@@ -8,6 +8,7 @@ import { outsideLine } from './bands.js';
 import { avatar, bindProfileImages, profileImages } from './images.js';
 import { bindLinks, linksSection } from './links.js';
 import type { Membership } from '../api.js';
+import { shareSlot } from '../share.js';
 
 interface Filters {
   q: string;
@@ -332,7 +333,7 @@ function renderView(p: Person): void {
         ${aka ? `<div class="aka">${aka}</div>` : ''}
         <div class="facts">
           <span>${statusDot(p.status.value)} ${esc(STATUS_LABEL[p.status.value])}${manual ? ' <span class="badge manual">manuel</span>' : ''}</span>
-          ${visBadge(p.visibility)}${p.basic_only ? '<span class="badge">kun basisoplysninger</span>' : ''}
+          ${visBadge(p.visibility)}${p.basic_only ? '<span class="badge">kun basisoplysninger</span>' : ''}${p.deleted ? '' : shareSlot('person', p.uid, p.visibility)}
         </div>
       </div>
       <div style="display:flex;gap:6px">${p.deleted ? '' : `<a class="btn sm ghost" href="/person/${encodeURIComponent(p.slug)}/" target="_blank" rel="noopener">Se i preview</a><button class="btn sm" type="button" id="d-edit" title="Redigér (E)">Redigér</button><button class="btn sm ghost" type="button" id="d-trash">Læg i papirkurv</button>`}</div>

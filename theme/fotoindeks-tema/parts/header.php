@@ -25,6 +25,9 @@ $on = static fn(string ...$views): string => in_array($v, $views, true) ? ' aria
       <select id="fi-som" name="fi_som" data-autosubmit>
         <option value="gk"<?php selected($as, 'gk'); ?>>Godkendt bruger</option>
         <option value="pub"<?php selected($as, 'pub'); ?>>Offentlig besøgende</option>
+        <?php foreach ($fi['admin']['groups'] ?? [] as $g) : ?>
+          <option value="grp:<?php echo esc_attr($g['uid']); ?>"<?php selected($as, 'grp:' . $g['uid']); ?>>Gruppe: <?php echo fi_e($g['name']); ?></option>
+        <?php endforeach; ?>
         <?php foreach ($fi['admin']['invitations'] as $inv) : ?>
           <option value="inv:<?php echo esc_attr($inv['uid']); ?>"<?php selected($as, 'inv:' . $inv['uid']); ?>>Invitation: <?php echo fi_e($inv['label']); ?></option>
         <?php endforeach; ?>

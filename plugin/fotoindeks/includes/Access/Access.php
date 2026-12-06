@@ -38,14 +38,18 @@ final class Access
 
     // ------------------------------------------------------------------ Perspektiv
 
-    /** Gyldig session → godkendt bruger. Ellers uændret (offentlig eller ingen adgang). */
+    /** Gyldig session → godkendt bruger (eller en gruppe: grp:{id}). Ellers uændret (offentlig eller ingen adgang). */
     public static function perspectiveFromSession(string $fallback): string
     {
-        return self::session() !== null ? 'gk' : $fallback;
+        $s = self::session();
+        if ($s === null) {
+            return $fallback;
+        }
+        return $s['group_id'] ? 'grp:' . $s['group_id'] : 'gk';
     }
 
     /**
-     * Administratorens valgte "Vis som"-perspektiv: pub, gk eller inv:{uid}. Null = ingen valgt.
+     * Administratorens valgte "Vis som"-perspektiv: pub, gk, grp:{uid} eller inv:{uid}. Null = ingen valgt.
      * Gælder kun for temaet og billed-endpointet, aldrig for administrationens API.
      */
     public static function previewAs(): ?string
@@ -57,10 +61,18 @@ final class Access
         if ($v === 'pub' || $v === 'gk') {
             return $v;
         }
+        if (preg_match('/^grp:([0-9A-HJKMNP-TV-Z]{26})$/', $v, $m)) {
+            global $wpdb;
+            $gid = (int) $wpdb->get_var($wpdb->prepare('SELECT id FROM ' . Db::t('access_groups') . ' WHERE uid = %s AND deleted_at IS NULL', $m[1]));
+            return $gid ? 'grp:' . $gid : (Settings::get('public_part_enabled') ? 'pub' : 'none');
+        }
         if (preg_match('/^inv:([0-9A-HJKMNP-TV-Z]{26})$/', $v, $m)) {
             // En bestemt invitation: godkendt, hvis den stadig er gyldig – ellers som en offentlig besøgende.
             $inv = self::invitationRow($m[1]);
-            return $inv !== null && self::invitationUsable($inv) ? 'gk' : (Settings::get('public_part_enabled') ? 'pub' : 'none');
+            if ($inv === null || !self::invitationUsable($inv)) {
+                return Settings::get('public_part_enabled') ? 'pub' : 'none';
+            }
+            return $inv['group_id'] ? 'grp:' . (int) $inv['group_id'] : 'gk';
         }
         return null;
     }
@@ -70,7 +82,7 @@ final class Access
         if (!current_user_can(Capabilities::ADMIN)) {
             return;
         }
-        $ok = $value === 'pub' || $value === 'gk' || preg_match('/^inv:[0-9A-HJKMNP-TV-Z]{26}$/', $value);
+        $ok = $value === 'pub' || $value === 'gk' || preg_match('/^(inv|grp):[0-9A-HJKMNP-TV-Z]{26}$/', $value);
         self::cookie(self::AS_COOKIE, $ok ? $value : '', $ok ? time() + DAY_IN_SECONDS : time() - 3600, false);
     }
 
@@ -92,9 +104,24 @@ final class Access
         if (!$row || strtotime($row['expires_at'] . ' UTC') < time()) {
             return null;
         }
+        $groupId = $row['group_id'] === null ? null : (int) $row['group_id'];
+        if ($groupId !== null) {
+            $g = $wpdb->get_row($wpdb->prepare('SELECT password_version, email_domains, deleted_at FROM ' . Db::t('access_groups') . ' WHERE id = %d', $groupId), ARRAY_A);
+            if (!$g || $g['deleted_at'] !== null) {
+                return null; // gruppen er slettet
+            }
+        }
         if ($row['kind'] === 'adgangskode') {
             if (!Settings::get('access_password') || (int) $row['password_version'] !== self::passwordVersion()) {
                 return null;
+            }
+        } elseif ($row['kind'] === 'gruppekode') {
+            if (!isset($g) || (int) $row['password_version'] !== (int) $g['password_version']) {
+                return null; // gruppens kode er skiftet eller fjernet
+            }
+        } elseif ($row['kind'] === 'mail') {
+            if (!isset($g) || ($g['email_domains'] ?? '') === '') {
+                return null; // domænerne er fjernet fra gruppen
             }
         } else {
             if (!Settings::get('access_invitations')) {
@@ -109,11 +136,11 @@ final class Access
         if (strtotime($row['last_seen_at'] . ' UTC') < time() - 300) {
             $wpdb->update(Db::t('preview_sessions'), ['last_seen_at' => Db::now()], ['id' => $row['id']]);
         }
-        self::$session = ['kind' => $row['kind'], 'invitation_id' => $row['invitation_id'] === null ? null : (int) $row['invitation_id'], 'expires_at' => $row['expires_at']];
+        self::$session = ['kind' => $row['kind'], 'invitation_id' => $row['invitation_id'] === null ? null : (int) $row['invitation_id'], 'group_id' => $groupId, 'expires_at' => $row['expires_at']];
         return self::$session;
     }
 
-    private static function startSession(string $kind, ?int $invitationId): void
+    private static function startSession(string $kind, ?int $invitationId, ?int $groupId = null, ?int $passwordVersion = null): void
     {
         global $wpdb;
         $token = self::token();
@@ -122,7 +149,8 @@ final class Access
             'id' => hash('sha256', $token),
             'kind' => $kind,
             'invitation_id' => $invitationId,
-            'password_version' => $kind === 'adgangskode' ? self::passwordVersion() : null,
+            'password_version' => $kind === 'adgangskode' ? self::passwordVersion() : $passwordVersion,
+            'group_id' => $groupId,
             'expires_at' => gmdate('Y-m-d H:i:s', time() + $days * DAY_IN_SECONDS),
             'last_seen_at' => Db::now(),
             'created_at' => Db::now(),
@@ -182,10 +210,16 @@ final class Access
         if (mb_strlen($plain) < 8) {
             throw new ValidationError('Den fælles adgangskode skal være mindst 8 tegn.', ['password' => 'for_kort']);
         }
+        global $wpdb;
+        // Må ikke være en gruppes kode – ellers ville gruppens medlemmer pludselig se alt "Kun godkendte".
+        foreach ($wpdb->get_col('SELECT password_hash FROM ' . Db::t('access_groups') . ' WHERE deleted_at IS NULL AND password_hash IS NOT NULL') ?: [] as $h) {
+            if (password_verify($plain, (string) $h)) {
+                throw new ValidationError('En adgangsgruppe bruger allerede denne kode. Vælg en anden.', ['password' => 'samme']);
+            }
+        }
         update_option('fotoindeks_access_password_hash', password_hash($plain, PASSWORD_DEFAULT), false);
         update_option('fotoindeks_access_password_version', self::passwordVersion() + 1, false);
         update_option('fotoindeks_access_password_changed', Db::now(), false);
-        global $wpdb;
         $wpdb->query("DELETE FROM " . Db::t('preview_sessions') . " WHERE kind = 'adgangskode'");
         AuditLog::log('ret', 'access', null, 'Fælles adgangskode skiftet – alle sessioner med den gamle er lukket');
     }
@@ -196,19 +230,148 @@ final class Access
      */
     public static function loginWithPassword(string $plain): bool|string
     {
-        if (!Settings::get('access_password') || !self::hasPassword()) {
-            return 'Login med fælles adgangskode er ikke slået til.';
+        global $wpdb;
+        $main = Settings::get('access_password') && self::hasPassword();
+        $groups = $wpdb->get_results('SELECT id, password_hash, password_version FROM ' . Db::t('access_groups') . ' WHERE deleted_at IS NULL AND password_hash IS NOT NULL', ARRAY_A) ?: [];
+        if (!$main && $groups === []) {
+            return 'Login med adgangskode er ikke slået til.';
         }
         $key = LoginLimiter::key('', self::LIMIT_SCOPE);
         if (LoginLimiter::isLocked($key, self::LIMIT_SCOPE)) {
             return sprintf('For mange forkerte forsøg. Prøv igen om %d minutter.', (int) Settings::get('login_lock_minutes'));
         }
-        $ok = password_verify($plain, (string) get_option('fotoindeks_access_password_hash', ''));
-        LoginLimiter::record($key, $ok, self::LIMIT_SCOPE);
-        if (!$ok) {
-            return 'Forkert adgangskode.';
+        // Den fælles kode giver alt "Kun godkendte"; en gruppes kode giver gruppens udvalg.
+        if ($main && password_verify($plain, (string) get_option('fotoindeks_access_password_hash', ''))) {
+            LoginLimiter::record($key, true, self::LIMIT_SCOPE);
+            self::startSession('adgangskode', null);
+            return true;
         }
-        self::startSession('adgangskode', null);
+        foreach ($groups as $g) {
+            if (password_verify($plain, (string) $g['password_hash'])) {
+                LoginLimiter::record($key, true, self::LIMIT_SCOPE);
+                self::startSession('gruppekode', null, (int) $g['id'], (int) $g['password_version']);
+                return true;
+            }
+        }
+        LoginLimiter::record($key, false, self::LIMIT_SCOPE);
+        return 'Forkert adgangskode.';
+    }
+
+    /** Kan man logge ind med en kode (den fælles eller en gruppes)? */
+    public static function passwordLoginAvailable(): bool
+    {
+        global $wpdb;
+        return (Settings::get('access_password') && self::hasPassword())
+            || (bool) $wpdb->get_var('SELECT 1 FROM ' . Db::t('access_groups') . ' WHERE deleted_at IS NULL AND password_hash IS NOT NULL LIMIT 1');
+    }
+
+    /** Har mindst én gruppe maildomæner (login-link)? */
+    public static function emailLoginAvailable(): bool
+    {
+        global $wpdb;
+        return (bool) $wpdb->get_var('SELECT 1 FROM ' . Db::t('access_groups') . " WHERE deleted_at IS NULL AND email_domains IS NOT NULL AND email_domains <> '' LIMIT 1");
+    }
+
+    /**
+     * Login for en bruger med egen kode (WordPress-bruger med rollen Preview). Kun Preview-brugere – administratorer
+     * logger ind via WordPress. Samme svar ved ukendt bruger og forkert kode.
+     * @return true|string
+     */
+    public static function loginAsUser(string $login, string $plain): bool|string
+    {
+        if (!Settings::get('access_preview_role')) {
+            return 'Login med egen bruger er ikke slået til.';
+        }
+        $login = trim($login);
+        $key = LoginLimiter::key(strtolower($login), self::LIMIT_SCOPE);
+        $ipKey = LoginLimiter::key('', self::LIMIT_SCOPE);
+        if (LoginLimiter::isLocked($ipKey, self::LIMIT_SCOPE) || LoginLimiter::isLocked($key, self::LIMIT_SCOPE)) {
+            return sprintf('For mange forkerte forsøg. Prøv igen om %d minutter.', (int) Settings::get('login_lock_minutes'));
+        }
+        $fail = 'Forkert bruger eller kode.';
+        $u = is_email($login) ? get_user_by('email', $login) : get_user_by('login', $login);
+        if (!$u || !in_array('fotoindeks_preview', (array) $u->roles, true) || $plain === '') {
+            LoginLimiter::record($key, false, self::LIMIT_SCOPE);
+            LoginLimiter::record($ipKey, false, self::LIMIT_SCOPE);
+            return $fail;
+        }
+        $res = wp_signon(['user_login' => $u->user_login, 'user_password' => $plain, 'remember' => true], is_ssl());
+        if (is_wp_error($res)) {
+            LoginLimiter::record($key, false, self::LIMIT_SCOPE);
+            LoginLimiter::record($ipKey, false, self::LIMIT_SCOPE);
+            return $fail;
+        }
+        LoginLimiter::record($key, true, self::LIMIT_SCOPE);
+        wp_set_current_user($res->ID);
+        return true;
+    }
+
+    // ------------------------------------------------------------------ Login med mail fra et godkendt domæne
+
+    /**
+     * Sender et engangslink (gyldigt i 30 minutter), hvis mailens domæne hører til en gruppe.
+     * Svaret er det samme, uanset om domænet giver adgang, så man ikke kan afprøve domæner.
+     */
+    public static function requestEmailLogin(string $email): string
+    {
+        global $wpdb;
+        $neutral = 'Hvis adressen giver adgang, har vi sendt et login-link. Det virker i 30 minutter. Tjek også spam.';
+        $email = strtolower(trim(sanitize_email($email)));
+        $key = LoginLimiter::key($email, self::LIMIT_SCOPE);
+        $ipKey = LoginLimiter::key('', self::LIMIT_SCOPE);
+        if (LoginLimiter::isLocked($ipKey, self::LIMIT_SCOPE) || LoginLimiter::isLocked($key, self::LIMIT_SCOPE)) {
+            return sprintf('For mange forsøg. Prøv igen om %d minutter.', (int) Settings::get('login_lock_minutes'));
+        }
+        // Hver forespørgsel tæller som et forsøg, så der ikke kan sendes mange mails.
+        LoginLimiter::record($key, false, self::LIMIT_SCOPE);
+        LoginLimiter::record($ipKey, false, self::LIMIT_SCOPE);
+        if (!is_email($email)) {
+            return 'Skriv en gyldig e-mailadresse.';
+        }
+        $domain = substr($email, strrpos($email, '@') + 1);
+        $groupId = null;
+        foreach ($wpdb->get_results('SELECT id, email_domains FROM ' . Db::t('access_groups') . ' WHERE deleted_at IS NULL AND email_domains IS NOT NULL ORDER BY id', ARRAY_A) ?: [] as $g) {
+            if (in_array($domain, Groups::domains((string) $g['email_domains']), true)) {
+                $groupId = (int) $g['id'];
+                break;
+            }
+        }
+        if ($groupId === null) {
+            return $neutral;
+        }
+        $token = self::token();
+        $wpdb->insert(Db::t('email_logins'), ['token_hash' => hash('sha256', $token), 'email' => $email, 'group_id' => $groupId, 'expires_at' => gmdate('Y-m-d H:i:s', time() + 30 * MINUTE_IN_SECONDS), 'created_at' => Db::now()]);
+        $url = home_url('/adgang/mail/' . $token);
+        $name = (string) Settings::get('system_name');
+        wp_mail($email, "Log ind på {$name}", "Hej\n\nKlik på linket for at logge ind på {$name}:\n{$url}\n\nLinket virker i 30 minutter og kun én gang.\nHar du ikke bedt om det, kan du se bort fra mailen.\n");
+        AuditLog::log('ret', 'access', null, 'Login-link sendt til en adresse på ' . $domain);
+        return $neutral;
+    }
+
+    /** Bruger et login-link fra mailen. @return true|string */
+    public static function useEmailLogin(string $token): bool|string
+    {
+        global $wpdb;
+        $fail = 'Linket er ikke gyldigt længere. Bed om et nyt på login-siden.';
+        if (!preg_match('/^[A-Za-z0-9_-]{43}$/', $token)) {
+            return $fail;
+        }
+        $t = Db::t('email_logins');
+        $row = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$t} WHERE token_hash = %s", hash('sha256', $token)), ARRAY_A);
+        if (!$row || $row['used_at'] !== null || strtotime($row['expires_at'] . ' UTC') < time()) {
+            return $fail;
+        }
+        // Atomisk: kun ét klik kan bruge linket.
+        if (!$wpdb->query($wpdb->prepare("UPDATE {$t} SET used_at = %s WHERE id = %d AND used_at IS NULL", Db::now(), (int) $row['id']))) {
+            return $fail;
+        }
+        $g = $wpdb->get_row($wpdb->prepare('SELECT id, email_domains FROM ' . Db::t('access_groups') . ' WHERE id = %d AND deleted_at IS NULL', (int) $row['group_id']), ARRAY_A);
+        $domain = substr((string) $row['email'], strrpos((string) $row['email'], '@') + 1);
+        if (!$g || !in_array($domain, Groups::domains((string) $g['email_domains']), true)) {
+            return $fail; // domænet er fjernet fra gruppen i mellemtiden
+        }
+        self::startSession('mail', null, (int) $g['id']);
+        AuditLog::log('ret', 'access', null, 'Login med mail på ' . $domain);
         return true;
     }
 
@@ -233,9 +396,11 @@ final class Access
         if ($max !== null && ($max < 1 || $max > 100000)) {
             throw new ValidationError('Maks. antal besøg skal være mindst 1.', ['max_uses' => 'ugyldig']);
         }
+        $groupId = !empty($d['group']) ? Groups::idForUid((string) $d['group']) : null;
         $token = self::token();
         $uid = Ulid::generate();
         $wpdb->insert(Db::t('preview_invitations'), [
+            'group_id' => $groupId,
             'uid' => $uid, 'label' => $label, 'email' => $email === '' ? null : $email, 'token_hash' => hash('sha256', $token),
             'max_uses' => $max, 'expires_at' => $expires, 'created_by' => get_current_user_id() ?: null, 'created_at' => Db::now(),
         ]);
@@ -334,7 +499,10 @@ final class Access
         if (!$n) {
             return $fail;
         }
-        self::startSession('invitation', (int) $inv['id']);
+        if ($inv['group_id'] !== null && !Groups::row((int) $inv['group_id'])) {
+            return $fail;
+        }
+        self::startSession('invitation', (int) $inv['id'], $inv['group_id'] === null ? null : (int) $inv['group_id']);
         return true;
     }
 
@@ -348,6 +516,7 @@ final class Access
             'max_uses' => $r['max_uses'] === null ? null : (int) $r['max_uses'], 'use_count' => (int) $r['use_count'],
             'expires_at' => $r['expires_at'], 'revoked_at' => $r['revoked_at'], 'last_used_at' => $r['last_used_at'], 'created_at' => $r['created_at'],
             'state' => self::invitationState($r), 'sessions' => (int) $r['sessions'],
+            'group' => $r['group_id'] ? (Groups::row((int) $r['group_id'])['uid'] ?? null) : null, 'group_name' => $r['group_id'] ? Groups::name((int) $r['group_id']) : null,
         ], $rows);
     }
 
@@ -391,6 +560,8 @@ final class Access
             'preview_users' => array_map(static fn(\WP_User $u): array => ['id' => $u->ID, 'name' => $u->display_name, 'email' => $u->user_email], get_users(['role' => 'fotoindeks_preview'])),
             'admins' => array_map(static fn(\WP_User $u): array => ['id' => $u->ID, 'name' => $u->display_name, 'email' => $u->user_email], get_users(['capability' => Capabilities::ADMIN])),
             'invitations' => self::invitations(),
+            'groups' => Groups::all(),
+            'users' => Groups::users(),
             'site' => home_url('/'),
         ];
     }
