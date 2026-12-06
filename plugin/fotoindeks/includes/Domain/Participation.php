@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Fotoindeks\Domain;
 
 use Fotoindeks\Database\Db;
+use Fotoindeks\Support\Settings;
 use Fotoindeks\Support\Input;
 use Fotoindeks\Support\Text;
 use Fotoindeks\Support\Ulid;
@@ -259,7 +260,7 @@ final class Participation
                     $wpdb->update($t, $row, ['event_id' => $eventId, 'person_id' => $personId]);
                 }
             } else {
-                $wpdb->insert($t, $row + ['event_id' => $eventId, 'person_id' => $personId, 'participation' => 'individuel', 'visibility' => 'ikke_offentlig']);
+                $wpdb->insert($t, $row + ['event_id' => $eventId, 'person_id' => $personId, 'participation' => 'individuel', 'visibility' => Settings::defaultVisibility()]);
             }
             Db::check('Deltagelsen kunne ikke gemmes');
             Status::refresh($personId);
@@ -308,7 +309,7 @@ final class Participation
             if (!in_array($p, self::KINDS, true)) {
                 throw new ValidationError('Ukendt type deltagelse for et medlem.', ['members' => 'ugyldig']);
             }
-            $members[] = ['person' => (string) ($m['person'] ?? ''), 'participation' => $p, 'visibility' => $m['visibility'] ?? ($row['visibility'] ?? 'ikke_offentlig')];
+            $members[] = ['person' => (string) ($m['person'] ?? ''), 'participation' => $p, 'visibility' => $m['visibility'] ?? ($row['visibility'] ?? Settings::defaultVisibility())];
         }
         Db::transaction(static function () use ($wpdb, $eventId, $bandId, $row, $members): void {
             $t = Db::t('event_bands');
@@ -318,7 +319,7 @@ final class Participation
                     $wpdb->update($t, $row, ['event_id' => $eventId, 'band_id' => $bandId]);
                 }
             } else {
-                $wpdb->insert($t, $row + ['event_id' => $eventId, 'band_id' => $bandId, 'visibility' => 'ikke_offentlig']);
+                $wpdb->insert($t, $row + ['event_id' => $eventId, 'band_id' => $bandId, 'visibility' => Settings::defaultVisibility()]);
             }
             Db::check('Bandets deltagelse kunne ikke gemmes');
             foreach ($members as $m) {
@@ -410,7 +411,7 @@ final class Participation
                 $n = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . Db::t('photoshoots') . ' WHERE event_id = %d', $eventId)) + 1;
                 $row['name'] = 'Fotografering ' . $n;
             }
-            $wpdb->insert(Db::t('photoshoots'), $row + ['uid' => $uid, 'event_id' => $eventId, 'created_at' => Db::now(), 'updated_at' => Db::now()]);
+            $wpdb->insert(Db::t('photoshoots'), $row + ['visibility' => Settings::defaultVisibility()] + ['uid' => $uid, 'event_id' => $eventId, 'created_at' => Db::now(), 'updated_at' => Db::now()]);
             Db::check('Fotograferingen kunne ikke oprettes');
             self::writeShootRelations((int) $wpdb->insert_id, $eventId, $clean);
             Status::refreshEvent($eventId);
@@ -565,7 +566,7 @@ final class Participation
      */
     public static function registerConcert(array $d): array
     {
-        $vis = (string) ($d['visibility'] ?? 'ikke_offentlig');
+        $vis = (string) ($d['visibility'] ?? Settings::defaultVisibility());
         if (!in_array($vis, Input::VISIBILITY, true)) {
             throw new ValidationError('Ukendt synlighed.', ['visibility' => 'ugyldig']);
         }

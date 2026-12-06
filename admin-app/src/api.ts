@@ -10,6 +10,8 @@ export interface Config {
   systemName: string;
   version: string;
   downloadUrl: string;
+  /** Synlighed for nye registreringer (indstilling, standard: Kun godkendte). */
+  defaultVisibility: Visibility;
   downloadNonce: string;
 }
 

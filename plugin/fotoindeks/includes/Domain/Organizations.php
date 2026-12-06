@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Fotoindeks\Domain;
 
 use Fotoindeks\Database\Db;
+use Fotoindeks\Support\Settings;
 use Fotoindeks\Support\Input;
 use Fotoindeks\Support\Text;
 use Fotoindeks\Support\Ulid;
@@ -121,7 +122,7 @@ final class Organizations
         $uid = Db::transaction(static function () use ($clean): string {
             global $wpdb;
             $uid = Ulid::generate();
-            $wpdb->insert(Db::t('organizations'), $clean['row'] + ['uid' => $uid, 'slug' => Places::uniqueSlug('organizations', $clean['row']['name']), 'created_at' => Db::now(), 'updated_at' => Db::now()]);
+            $wpdb->insert(Db::t('organizations'), $clean['row'] + ['visibility' => Settings::defaultVisibility()] + ['uid' => $uid, 'slug' => Places::uniqueSlug('organizations', $clean['row']['name']), 'created_at' => Db::now(), 'updated_at' => Db::now()]);
             Db::check('Organisationen kunne ikke oprettes');
             $id = (int) $wpdb->insert_id;
             self::writeRelations($id, $clean);

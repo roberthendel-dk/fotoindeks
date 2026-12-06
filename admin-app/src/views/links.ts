@@ -64,7 +64,7 @@ const reg = makeRegistry<ArchiveLink & { profiles: number }, ArchiveLinkDetail>(
   quickFields: () => `<div class="field" style="margin:0"><label for="alq-url">Adresse</label><input class="input" id="alq-url" name="url" autocomplete="off" required placeholder="https://www.jottacloud.com/s/…"></div>
     <div class="field" style="margin:0"><label for="alq-name">Titel</label><input class="input" id="alq-name" name="name" autocomplete="off" placeholder="Fx Nordlys 2025 – alle udvalgte"></div>
     <div class="field" style="margin:0"><label for="alq-type">Linktype</label><select class="input" id="alq-type" name="link_type">${typeOptions('album')}</select></div>
-    <div class="muted" style="font-size:12px">Fotoindeks henter intet fra linket. Nye links er ikke-offentlige.</div>`,
+    <div class="muted" style="font-size:12px">Fotoindeks henter intet fra linket. Nye links får standardsynligheden (Brugere og adgang).</div>`,
   quickCollect: (form) => ({ url: val(form, 'url'), title: val(form, 'name'), link_type: val(form, 'link_type') }),
   dupField: 'url',
   duplicates: async (url) => {
@@ -153,7 +153,7 @@ export function bindLinks(box: HTMLElement, type: 'person' | 'band' | 'organizat
         <div class="field"><label for="ln-url">Adresse</label><input class="input" id="ln-url" name="url" autocomplete="off" placeholder="https://www.jottacloud.com/s/…"><div id="ln-found" class="hint"></div></div>
         <div class="field"><label for="ln-title">Titel</label><input class="input" id="ln-title" name="title" placeholder="Fx Ida Marstrand – albumportræt"></div>
         <div class="grid-2"><div class="field"><label for="ln-type">Linktype</label><select class="input" id="ln-type" name="link_type">${typeOptions('album')}</select></div>
-          <div class="field"><label>Synlighed</label>${visSelect('visibility', 'ikke_offentlig')}</div></div>
+          <div class="field"><label>Synlighed</label>${visSelect('visibility', config.defaultVisibility)}</div></div>
         <p style="margin:0"><button type="button" class="btn sm" id="ln-pick">Vælg et eksisterende link …</button></p>`, 'Tilføj', async (form) => {
         if (picked) {
           await api(`/archive-links/${picked}/targets`, { method: 'POST', body: { type, target: uid } });

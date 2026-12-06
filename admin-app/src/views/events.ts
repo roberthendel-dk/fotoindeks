@@ -86,7 +86,7 @@ const reg = makeRegistry<EventListItem, EventDetail>({
     <div class="grid-2" style="gap:8px"><div class="field" style="margin:0"><label for="eq-loc">Sted</label><input class="input" id="eq-loc" name="loc_name"></div>
     <div class="field" style="margin:0"><label for="eq-city">By</label><input class="input" id="eq-city" name="loc_city"></div></div>
     <div class="field" style="margin:0"><label for="eq-type">Type</label><select class="input" id="eq-type" name="type"><option value="">Ingen</option>${typeOptions()}</select></div>
-    <div class="muted" style="font-size:12px">Nye begivenheder er ikke-offentlige.</div>`,
+    <div class="muted" style="font-size:12px">Nye begivenheder får standardsynligheden (Brugere og adgang).</div>`,
   quickCollect: (form) => ({
     name: val(form, 'name'), start: readDate(form, 'start'), type: val(form, 'type') || null,
     location: val(form, 'loc_name') || val(form, 'loc_city') ? { name: val(form, 'loc_name'), city: val(form, 'loc_city') } : null,
@@ -162,7 +162,7 @@ function renderEvent(e: EventDetail, box: HTMLElement, ctx: Ctx): void {
       ${empty ? '<div class="empty-inline"><b>Ingen deltagere endnu</b><span class="muted">Tilføj personer, bands eller organisationer – flere ad gangen.</span></div>' : `<div class="tbl-wrap"><table class="t part-table"><thead><tr><th>Deltager</th><th>Fotograferet</th><th class="r">Billeder / grænse</th><th>Synlighed</th><th></th></tr></thead><tbody>
         ${e.bands.map(bandRow).join('')}${solo.map((p) => personRow(p, false)).join('')}${e.organizations.map(orgRow).join('')}
       </tbody></table></div>`}
-      <div class="hint" style="margin-top:8px">Nye deltagelser er ikke-offentlige. Den strengeste af begivenheden, deltagelsen og profilen gælder udadtil.</div>
+      <div class="hint" style="margin-top:8px">Nye deltagelser får standardsynligheden (${esc(VIS_LABEL[config.defaultVisibility].toLowerCase())}). Den strengeste af begivenheden, deltagelsen og profilen gælder udadtil.</div>
     </div>
     <div class="section" id="ev-shoots">
       <div class="section-h"><h2>Fotograferinger (${e.photoshoots.length})</h2></div>
@@ -338,7 +338,7 @@ async function shootDialog(e: EventDetail, p: Photoshoot | null): Promise<boolea
   const orgsIn = new Set((p?.organizations ?? []).map((o) => o.uid));
   const body = `<div class="field"><label for="s-name">Navn</label><input class="input" id="s-name" name="name" value="${esc(p?.name ?? '')}" placeholder="Fx Lavvande, Strandscenen"></div>
     <div class="grid-2"><div class="field"><label for="s-type">Type</label><select class="input" id="s-type" name="shoot_type"><option value="">–</option>${types.map(([k, v]) => `<option value="${k}" ${p?.shoot_type === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>
-      <div class="field"><label>Synlighed</label>${visSelect('visibility', p?.visibility ?? 'ikke_offentlig')}</div></div>
+      <div class="field"><label>Synlighed</label>${visSelect('visibility', p?.visibility ?? config.defaultVisibility)}</div></div>
     ${dateInputs('date', p?.date ?? { year: e.start.year, month: e.start.month, day: e.start.day }, 'Dato')}
     <h3 class="d-sub">Deltagere fra begivenheden</h3>
     ${e.persons.length + e.bands.length + e.organizations.length === 0 ? '<p class="muted">Tilføj deltagere til begivenheden først.</p>' : `<table class="t"><tbody>

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Fotoindeks\Domain;
 
 use Fotoindeks\Database\Db;
+use Fotoindeks\Support\Settings;
 use Fotoindeks\Support\Input;
 use Fotoindeks\Support\Text;
 use Fotoindeks\Support\Ulid;
@@ -111,7 +112,7 @@ final class ArchiveLinks
         $row['provider_id'] ??= self::provider($url);
         $uid = Db::transaction(static function () use ($wpdb, $row, $targets): string {
             $uid = Ulid::generate();
-            $wpdb->insert(Db::t('archive_links'), $row + ['uid' => $uid, 'created_at' => Db::now(), 'updated_at' => Db::now()]);
+            $wpdb->insert(Db::t('archive_links'), $row + ['visibility' => Settings::defaultVisibility()] + ['uid' => $uid, 'created_at' => Db::now(), 'updated_at' => Db::now()]);
             Db::check('Linket kunne ikke gemmes');
             self::sync((int) $wpdb->insert_id);
             foreach ($targets as $t) {

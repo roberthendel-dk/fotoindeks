@@ -83,6 +83,10 @@ check('preview-bruger kan ikke oprette (403)', $st === 403, (string) $st);
 check('intet blev oprettet af preview-brugeren', (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}fi_persons") === 0);
 $fiadmin = wp_insert_user(['user_login' => 'fotograf', 'user_pass' => 'fotograf-123-xyz', 'role' => 'fotoindeks_administrator']);
 wp_set_current_user($fiadmin);
+
+// Testene er skrevet til at afprøve reglerne for ikke-offentligt indhold med den strengeste standard.
+// Standarden ved en ny installation ("Kun godkendte") testes for sig i default_visibility.php.
+\Fotoindeks\Support\Settings::update(['default_visibility' => 'ikke_offentlig']);
 [$st] = rest('GET', '/persons');
 check('Fotoindeks-administrator får 200', $st === 200, (string) $st);
 
@@ -234,6 +238,10 @@ require __DIR__ . '/tools.php';
 // ------------------------------------------------------------ Mediebiblioteket
 wp_set_current_user($fiadmin);
 require __DIR__ . '/media_library.php';
+
+// ------------------------------------------------------------ Standardsynlighed for nye registreringer
+wp_set_current_user($fiadmin);
+require __DIR__ . '/default_visibility.php';
 
 // ------------------------------------------------------------ Fase 7: sikkerhed
 require __DIR__ . '/security.php';

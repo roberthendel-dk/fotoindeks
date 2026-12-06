@@ -34,7 +34,7 @@ final class Images
             Db::transaction(static function () use ($uid, $attId, $clean): void {
                 global $wpdb;
                 $row = self::resolveRow($clean) + ['uid' => $uid, 'attachment_id' => $attId, 'created_at' => Db::now(), 'updated_at' => Db::now()];
-                $row['visibility'] ??= 'ikke_offentlig';
+                $row['visibility'] ??= Settings::defaultVisibility();
                 // Grænsen tjekkes, før billedet findes (id 0 = det nye billede).
                 self::apply([0 => ['event' => $row['event_id'] ?? null, 'person' => $clean['persons'] ?? [], 'band' => $clean['bands'] ?? [], 'deleted' => false]], static function () use ($wpdb, $row, $clean): array {
                     $wpdb->insert(Db::t('images'), $row);
@@ -206,12 +206,12 @@ final class Images
             }
             foreach ($s['person'] as $pid) {
                 if (!$wpdb->get_var($wpdb->prepare('SELECT 1 FROM ' . Db::t('event_persons') . ' WHERE event_id = %d AND person_id = %d', $s['event'], $pid))) {
-                    $wpdb->insert(Db::t('event_persons'), ['event_id' => $s['event'], 'person_id' => $pid, 'participation' => 'individuel', 'visibility' => 'ikke_offentlig']);
+                    $wpdb->insert(Db::t('event_persons'), ['event_id' => $s['event'], 'person_id' => $pid, 'participation' => 'individuel', 'visibility' => Settings::defaultVisibility()]);
                 }
             }
             foreach ($s['band'] as $bid) {
                 if (!$wpdb->get_var($wpdb->prepare('SELECT 1 FROM ' . Db::t('event_bands') . ' WHERE event_id = %d AND band_id = %d', $s['event'], $bid))) {
-                    $wpdb->insert(Db::t('event_bands'), ['event_id' => $s['event'], 'band_id' => $bid, 'visibility' => 'ikke_offentlig']);
+                    $wpdb->insert(Db::t('event_bands'), ['event_id' => $s['event'], 'band_id' => $bid, 'visibility' => Settings::defaultVisibility()]);
                 }
             }
         }
@@ -304,7 +304,7 @@ final class Images
             $out['tags'] = $in->tags();
         }
         if ($creating) {
-            $out['row']['visibility'] ??= 'ikke_offentlig';
+            $out['row']['visibility'] ??= Settings::defaultVisibility();
         }
         $in->throwIfErrors();
         return $out;

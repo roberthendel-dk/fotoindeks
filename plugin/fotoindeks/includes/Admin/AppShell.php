@@ -81,6 +81,7 @@ final class AppShell
             'logoutUrl' => wp_logout_url(home_url('/')),
             'wpAdminUrl' => admin_url(),
             'systemName' => (string) Settings::get('system_name'),
+            'defaultVisibility' => Settings::defaultVisibility(),
             'version' => FOTOINDEKS_VERSION,
             'downloadUrl' => esc_url_raw(\Fotoindeks\Tools\Downloads::url()),
             'downloadNonce' => wp_create_nonce(\Fotoindeks\Tools\Downloads::ACTION),

@@ -1,7 +1,7 @@
 // Billeder: håndtering pr. profil og begivenhed (upload, genbrug, markeringer, grænse, rækkefølge, primært billede),
 // galleri på begivenheden og redigering af et enkelt billede.
 import { pickFromLibrary, type LibraryPick } from './library.js';
-import { api, importLibraryImage, uploadImage, type ArchiveLink, type EventDetail, type Image, type LimitStatus, type TargetImages, type Visibility } from '../api.js';
+import { api, config, importLibraryImage, uploadImage, type ArchiveLink, type EventDetail, type Image, type LimitStatus, type TargetImages, type Visibility } from '../api.js';
 import { $, $$, esc } from '../util.js';
 import { confirmDialog, toast, VIS_LABEL, visBadge } from '../ui.js';
 import { bindLimit, dateInputs, formDialog, limitInputs, pickEntity, readDate, readLimit, splitList, val, visSelect } from '../rel.js';
@@ -73,7 +73,7 @@ export async function openImageManager(kind: Kind, target: { uid: string; name: 
       ${limitInputs({ mode: levelMine.mode, value: levelMine.value }, limitHint + ' At sænke grænsen sletter ingen billeder.')}</details>
     <label class="drop" id="im-drop"><input type="file" id="im-files" accept="image/jpeg,image/png,image/webp" multiple hidden>
       <b>Træk billeder hertil, eller vælg filer</b><span class="muted">JPEG, PNG og WebP. Upload én version, fx 1600–2000 px. WordPress laver selv de mindre størrelser, og GPS-data fjernes.</span>
-      <span class="muted">Nye billeder får synligheden ${visSelect('im-newvis', 'ikke_offentlig', 'Synlighed for nye billeder')}</span></label>
+      <span class="muted">Nye billeder får synligheden ${visSelect('im-newvis', config.defaultVisibility, 'Synlighed for nye billeder')}</span></label>
     <div class="lib-row"><button type="button" class="btn" id="im-lib">Vælg fra mediebiblioteket …</button><span class="muted">Hent billeder, der allerede ligger i WordPress.</span></div>
     <div class="hint">Rækkefølgen bestemmer, hvilke billeder profilen viser først (${shown} vises, resten under “Vis alle”). Træk for at flytte, eller brug pilene.</div>
     <div class="igrid" id="im-grid" role="list" aria-label="Billeder af ${esc(target.name)}"></div>
@@ -217,7 +217,7 @@ export async function openImageManager(kind: Kind, target: { uid: string; name: 
           row.innerHTML = `<div class="ithumb">${fromLib && f.thumb ? `<img src="${esc(f.thumb)}" alt="">` : `<span class="muted">${esc(f.name)}</span>`}</div><div class="ibody"><progress max="100" ${fromLib ? '' : 'value="0"'} aria-label="${fromLib ? 'Henter' : 'Uploader'} ${esc(f.name)}"></progress><div class="muted msg" style="font-size:12px">${fromLib ? 'Henter fra mediebiblioteket …' : 'Uploader …'}</div></div>`;
           up.appendChild(row);
           try {
-            const data = { event: event.uid, [kind === 'person' ? 'persons' : 'bands']: [target.uid], visibility: val(form, 'im-newvis') || 'ikke_offentlig' };
+            const data = { event: event.uid, [kind === 'person' ? 'persons' : 'bands']: [target.uid], visibility: val(form, 'im-newvis') || config.defaultVisibility };
             const img = fromLib
               ? await importLibraryImage(f.id, data, deleteOriginal).then((r) => { if (deleteOriginal && r.original_kept) toast(`${f.name}: originalen blev ikke slettet. ${r.original_kept}`); return r.image; })
               : await uploadImage(f, data, (p) => { ($('progress', row) as HTMLProgressElement).value = p; });
@@ -384,7 +384,7 @@ export async function eventUpload(e: EventDetail): Promise<number> {
   const people = [...e.bands.map((b) => ({ uid: b.band.uid, name: b.band.name, kind: 'band' as const, l: b.limit })), ...e.persons.map((p) => ({ uid: p.person.uid, name: p.person.name, kind: 'person' as const, l: p.limit }))];
   await formDialog(`Tilføj billeder til ${e.name}`, `
     <div class="field"><label>Markér på alle billederne</label>${people.length ? `<div class="checks">${people.map((x) => `<label class="check"><input type="checkbox" name="who" value="${x.kind}:${esc(x.uid)}"> ${x.kind === 'band' ? '<b>' + esc(x.name) + '</b>' : esc(x.name)} <span class="muted num">${esc(limitText(x.l))}</span></label>`).join('')}</div>` : '<p class="muted">Ingen deltagere endnu – billederne uploades uden markeringer.</p>'}</div>
-    <div class="grid-2"><div class="field"><label>Synlighed</label>${visSelect('visibility', 'ikke_offentlig')}</div>
+    <div class="grid-2"><div class="field"><label>Synlighed</label>${visSelect('visibility', config.defaultVisibility)}</div>
       ${e.photoshoots.length ? `<div class="field"><label for="eu-shoot">Fotografering</label><select class="input" id="eu-shoot" name="photoshoot"><option value="">Ingen</option>${e.photoshoots.map((s) => `<option value="${esc(s.uid)}">${esc(s.name)}</option>`).join('')}</select></div>` : ''}</div>
     <div class="field"><label for="eu-files">Filer</label><input type="file" id="eu-files" name="files" accept="image/jpeg,image/png,image/webp" multiple></div>
     <div class="lib-row"><button type="button" class="btn" id="eu-lib">Vælg fra mediebiblioteket …</button><span class="muted" id="eu-lib-sum">Eller hent billeder, der allerede ligger i WordPress.</span></div>

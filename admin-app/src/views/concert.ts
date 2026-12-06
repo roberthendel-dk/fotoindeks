@@ -1,6 +1,6 @@
 // "Registrér koncert": band, begivenhed, medlemmer og synlighed i ét panel – gemmes som én transaktion.
 // Trin 3 (fælles arkivlink) og 4 (billeder) udføres lige efter, at koncerten er gemt.
-import { api, importLibraryImage, uploadImage, type ArchiveLink, type Band } from '../api.js';
+import { api, config, importLibraryImage, uploadImage, type ArchiveLink, type Band } from '../api.js';
 import { pickFromLibrary, type LibraryChoice } from './library.js';
 import { $, $$, debounce, esc } from '../util.js';
 import { toast } from '../ui.js';
@@ -39,7 +39,7 @@ export async function openConcert(preset: Preset): Promise<void> {
         <div class="lib-row"><button type="button" class="btn sm" id="cc-lib">Vælg fra mediebiblioteket …</button><span class="muted" id="cc-lib-sum"></span></div>
         <div class="hint">Billederne markeres med bandet og uploades, når koncerten er gemt. Billedgrænsen gælder. Medlemmer markeres bagefter på begivenheden.</div>
         <div id="cc-log" class="upload-log" aria-live="polite"></div></li>
-      <li><h3>5. Synlighed</h3>${seg('cc_vis', [['ikke_offentlig', 'Ikke-offentlig'], ['godkendte', 'Kun godkendte'], ['offentlig', 'Offentlig']], 'ikke_offentlig')}
+      <li><h3>5. Synlighed</h3>${seg('cc_vis', [['ikke_offentlig', 'Ikke-offentlig'], ['godkendte', 'Kun godkendte'], ['offentlig', 'Offentlig']], config.defaultVisibility)}
         <div class="hint">Gælder det, der oprettes nu: nyt band, ny begivenhed, nye personer og al deltagelse. Eksisterende profiler ændres ikke.</div></li>
     </ol>`;
 
@@ -60,7 +60,7 @@ export async function openConcert(preset: Preset): Promise<void> {
     createdEvent = res.event;
     const c = res.created;
     const parts = [c.bands ? 'nyt band' : '', c.events ? 'ny begivenhed' : '', c.persons ? `${c.persons} ${c.persons === 1 ? 'ny person' : 'nye personer'}` : ''].filter(Boolean);
-    const vis = segValue(form, 'cc_vis') || 'ikke_offentlig';
+    const vis = segValue(form, 'cc_vis') || config.defaultVisibility;
     // Trin 3: fælles link.
     const url = val(form, 'cc_url');
     if (url) {

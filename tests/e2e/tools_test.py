@@ -385,6 +385,18 @@ with sync_playwright() as p:
 
     step("billede: eget link til originalen kan indsættes, gemmes og fjernes", image_link)
 
+    def default_visibility():
+        page.goto(BASE + "/admin/adgang")
+        seg = page.locator(".field", has_text="Synlighed for nye registreringer")
+        expect(seg.locator("[aria-pressed=true], .on").first).to_have_text("Kun godkendte")
+        page.goto(BASE + "/admin/begivenheder")
+        page.locator("ul.list li[data-uid]", has_text="Nordlys Festival 2025").first.click()
+        page.click("[data-act=upload]")
+        expect(page.locator("dialog.fi-dialog select[name=visibility]")).to_have_value("godkendte")
+        page.locator("dialog.fi-dialog [data-a=no]").click()
+
+    step("standardsynlighed: Kun godkendte i indstillinger og i nye billeder", default_visibility)
+
     def system_check():
         page.goto(BASE + "/admin/vaerktoejer/system")
         expect(page.locator(".sys-t").first).to_be_visible()

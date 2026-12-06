@@ -9,11 +9,18 @@ $_SERVER['HTTP_HOST'] = 'localhost:8890';
 $_SERVER['REQUEST_URI'] = '/';
 require getenv('WP_LOAD') ?: '/home/claude/wpdev/wordpress/wp-load.php';
 require_once ABSPATH . 'wp-admin/includes/plugin.php';
-
 if (!is_plugin_active('fotoindeks/fotoindeks.php')) {
     activate_plugin('fotoindeks/fotoindeks.php');
 }
 wp_set_current_user(1);
+// Testdataene er lavet med den strengeste standard (alt uden valgt synlighed er ikke-offentligt).
+// Til sidst sættes standarden tilbage til den, en ny installation har ("Kun godkendte").
+$fiSeedDefaultVis = get_option('fotoindeks_settings', [])['default_visibility'] ?? null;
+\Fotoindeks\Support\Settings::update(['default_visibility' => 'ikke_offentlig']);
+register_shutdown_function(static function () use ($fiSeedDefaultVis): void {
+    \Fotoindeks\Support\Settings::update(['default_visibility' => $fiSeedDefaultVis ?? \Fotoindeks\Support\Settings::defaults()['default_visibility']]);
+});
+
 
 use Fotoindeks\Domain\Persons;
 

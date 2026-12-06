@@ -1,6 +1,6 @@
 // Brugere og adgang: offentlig del, adgangsmåder, fælles adgangskode, loginvarighed, indeksering,
 // kontakt, invitationer og "Vis som preview".
-import { api } from '../api.js';
+import { api, config } from '../api.js';
 import { $, esc, fmtDateTime, fmtNum } from '../util.js';
 import { confirmDialog, toast } from '../ui.js';
 import { checked, formDialog, seg, segValue, val, visSelect, bindSeg } from '../rel.js';
@@ -13,7 +13,7 @@ interface Overview {
   invitations: Invitation[]; site: string;
   settings: {
     system_name: string; public_part_enabled: boolean; access_password: boolean; access_invitations: boolean; access_preview_role: boolean;
-    preview_session_days: number; public_indexing: boolean; preview_intro: string; images_default_limit: number | null; images_shown_per_event: number;
+    preview_session_days: number; public_indexing: boolean; preview_intro: string; default_visibility: 'ikke_offentlig' | 'godkendte' | 'offentlig'; images_default_limit: number | null; images_shown_per_event: number;
     contact: { name: string; email: string; phone: string; web: string; visibility: 'ikke_offentlig' | 'godkendte' | 'offentlig' };
   };
 }
@@ -71,6 +71,8 @@ export async function renderAccess(target: HTMLElement): Promise<void> {
         <div class="field"><label for="a-cp">Telefon</label><input class="input" id="a-cp" name="contact_phone" value="${esc(s.contact.phone)}"></div>
         <div class="field"><label for="a-cw">Web</label><input class="input" id="a-cw" name="contact_web" value="${esc(s.contact.web)}" placeholder="https://"></div>
       </div>
+      <div class="field"><label>Synlighed for nye registreringer</label>${seg('default_visibility', [['ikke_offentlig', 'Ikke-offentlig'], ['godkendte', 'Kun godkendte'], ['offentlig', 'Offentlig']], s.default_visibility ?? 'godkendte')}
+        <div class="hint">Bruges, når du opretter personer, bands, organisationer, begivenheder, deltagelser, billeder og links uden at vælge synlighed. Du kan altid ændre den på den enkelte registrering.</div></div>
       <div class="grid-2">
         <div class="field"><label for="a-lim">Standard-billedgrænse pr. begivenhed</label><input class="input" id="a-lim" name="images_default_limit" inputmode="numeric" value="${s.images_default_limit ?? ''}" placeholder="Tom = ingen grænse"></div>
         <div class="field"><label for="a-shown">Billeder vist pr. begivenhed på profiler</label><input class="input" id="a-shown" name="images_shown_per_event" inputmode="numeric" value="${s.images_shown_per_event}"></div>
@@ -105,9 +107,10 @@ export async function renderAccess(target: HTMLElement): Promise<void> {
       access_password: checked(form, 'access_password'), access_invitations: checked(form, 'access_invitations'), access_preview_role: checked(form, 'access_preview_role'),
       preview_session_days: d === 'andet' ? val(form, 'session_days_custom') : d,
       system_name: val(form, 'system_name'), preview_intro: val(form, 'preview_intro'),
+      default_visibility: segValue(form, 'default_visibility'),
       images_default_limit: val(form, 'images_default_limit'), images_shown_per_event: val(form, 'images_shown_per_event'),
       contact: { name: val(form, 'contact_name'), email: val(form, 'contact_email'), phone: val(form, 'contact_phone'), web: val(form, 'contact_web'), visibility: val(form, 'contact_visibility') },
-    } }).then(() => { toast('Indstillingerne er gemt'); void renderAccess(target); }).catch((x: Error) => { err.textContent = x.message; });
+    } }).then(() => { config.defaultVisibility = (segValue(form, 'default_visibility') || 'godkendte') as typeof config.defaultVisibility; toast('Indstillingerne er gemt'); void renderAccess(target); }).catch((x: Error) => { err.textContent = x.message; });
   });
 
   $('#acc-pw', target)?.addEventListener('click', () => void formDialog('Fælles adgangskode', `
