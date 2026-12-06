@@ -16,7 +16,7 @@ use Fotoindeks\Support\Ulid;
 final class ArchiveLinks
 {
     public const TYPES = ['album' => 'Album', 'mappe' => 'Mappe', 'begivenhed' => 'Begivenhed', 'billede' => 'Enkelt billede', 'galleri' => 'Onlinegalleri', 'andet' => 'Andet'];
-    public const TARGETS = ['person' => 'persons', 'band' => 'bands', 'organization' => 'organizations', 'event' => 'events', 'photoshoot' => 'photoshoots'];
+    public const TARGETS = ['person' => 'persons', 'band' => 'bands', 'organization' => 'organizations', 'event' => 'events', 'photoshoot' => 'photoshoots', 'motif' => 'motifs'];
 
     /**
      * Normaliseret adresse: kun http(s); skema og værtsnavn med små bogstaver; uden fragment og afsluttende skråstreg.
@@ -226,6 +226,7 @@ final class ArchiveLinks
             'band' => Bands::idForUid($uid),
             'organization' => Organizations::idForUid($uid),
             'event' => Events::idForUid($uid),
+            'motif' => Motifs::idForUid($uid),
             'photoshoot' => (static function () use ($uid): int {
                 global $wpdb;
                 $id = $wpdb->get_var($wpdb->prepare('SELECT id FROM ' . Db::t('photoshoots') . ' WHERE uid = %s AND deleted_at IS NULL', $uid));

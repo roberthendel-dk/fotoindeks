@@ -9,6 +9,8 @@ import { renderBands } from './views/bands.js';
 import { renderOrganizations } from './views/organizations.js';
 import { renderEvents } from './views/events.js';
 import { renderLinks } from './views/links.js';
+import { renderMotifs } from './views/motifs.js';
+import { renderPhotos } from './views/photos.js';
 import { renderAccess } from './views/access.js';
 import { renderLists } from './views/lists.js';
 import { renderTools } from './views/tools.js';
@@ -31,6 +33,8 @@ const ICONS: Record<string, string> = {
   oversigter: '<path d="M4 5h16M4 10h16M4 15h10M4 20h6"/><path d="M17 14l3 3-3 3"/>',
   vaerktoejer: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>',
   adgang: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  motiver: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/>',
+  billeder: '<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>',
   arkivlinks: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
 };
 const MENU: [string, string, string][] = [
@@ -39,6 +43,8 @@ const MENU: [string, string, string][] = [
   ['bands', 'Bands', 'bands'],
   ['organisationer', 'Organisationer', 'organisationer'],
   ['begivenheder', 'Begivenheder', 'begivenheder'],
+  ['motiver', 'Motiver', 'motiver'],
+  ['billeder', 'Billeder', 'billeder'],
   ['arkivlinks', 'Arkivlinks', 'arkivlinks'],
   ['oversigter', 'Oversigter', 'oversigter'],
   ['kategorier', 'Kategorier', 'kategorier'],
@@ -75,9 +81,9 @@ async function route(): Promise<void> {
   const path = currentPath();
   const [section = ''] = path.split('/');
   const active = section === '' ? 'overblik' : section;
-  const known = ['oversigter', 'vaerktoejer', 'personer', 'kategorier', 'bands', 'organisationer', 'begivenheder', 'arkivlinks', 'adgang'];
+  const known = ['oversigter', 'vaerktoejer', 'personer', 'kategorier', 'bands', 'organisationer', 'begivenheder', 'motiver', 'billeder', 'arkivlinks', 'adgang'];
   const view = section === '' ? 'overblik' : known.includes(section) ? section : 'ukendt';
-  const threeCol = ['personer', 'bands', 'organisationer', 'begivenheder', 'arkivlinks'].includes(view);
+  const threeCol = ['personer', 'bands', 'organisationer', 'begivenheder', 'motiver', 'arkivlinks'].includes(view);
 
   if (mountedView !== active) {
     app.className = 'app' + (threeCol ? '' : ' two');
@@ -92,6 +98,8 @@ async function route(): Promise<void> {
     else if (view === 'bands') await renderBands(target, path.split('/').slice(1));
     else if (view === 'organisationer') await renderOrganizations(target, path.split('/').slice(1));
     else if (view === 'begivenheder') await renderEvents(target, path.split('/').slice(1));
+    else if (view === 'motiver') await renderMotifs(target, path.split('/').slice(1));
+    else if (view === 'billeder') await renderPhotos(target);
     else if (view === 'arkivlinks') await renderLinks(target, path.split('/').slice(1));
     else if (view === 'adgang') await renderAccess(target);
     else if (view === 'oversigter') await renderLists(target);

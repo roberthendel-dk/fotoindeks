@@ -12,7 +12,7 @@ use Fotoindeks\Support\Settings;
  * Preview-sidernes adresser og adgangskontrol. Temaet får kun det færdige, filtrerede resultat via fotoindeks_view().
  *
  *  /                       arkiv (personer, liste eller galleri)
- *  /bands/, /begivenheder/ lister
+ *  /bands/, /begivenheder/, /motiver/ lister; /motiv/{slug}/ et motiv (genrefotos m.m.)
  *  /person/{slug}/ m.fl.   profiler
  *  /soeg/?q=               søgning
  *  /kontakt/, /login/, /logout/, /adgang/{token}, /adgang/mail/{token} (login-link fra mail)
@@ -25,7 +25,7 @@ final class Router
 {
     public const VAR_VIEW = 'fi_view';
     public const VAR_SLUG = 'fi_slug';
-    public const RULES_VERSION = 4;
+    public const RULES_VERSION = 5;
 
     /** @var array<string,mixed>|null */
     private static ?array $current = null;
@@ -61,9 +61,10 @@ final class Router
         add_rewrite_rule('^person/([^/]+)/?$', "index.php?{$v}=person&{$s}=\$matches[1]", 'top');
         add_rewrite_rule('^band/([^/]+)/?$', "index.php?{$v}=band&{$s}=\$matches[1]", 'top');
         add_rewrite_rule('^begivenhed/([^/]+)/?$', "index.php?{$v}=begivenhed&{$s}=\$matches[1]", 'top');
+        add_rewrite_rule('^motiv/([^/]+)/?$', "index.php?{$v}=motiv&{$s}=\$matches[1]", 'top');
         add_rewrite_rule('^adgang/mail/([A-Za-z0-9_-]{43})/?$', "index.php?{$v}=adgang_mail&{$s}=\$matches[1]", 'top');
         add_rewrite_rule('^adgang/([A-Za-z0-9_-]{43})/?$', "index.php?{$v}=adgang&{$s}=\$matches[1]", 'top');
-        foreach (['bands', 'begivenheder', 'kontakt', 'login', 'logout', 'soeg'] as $page) {
+        foreach (['bands', 'begivenheder', 'motiver', 'kontakt', 'login', 'logout', 'soeg'] as $page) {
             add_rewrite_rule('^' . $page . '/?$', "index.php?{$v}={$page}", 'top');
         }
         add_rewrite_rule('^fi-sitemap\.xml$', "index.php?{$v}=sitemap", 'top');
@@ -153,6 +154,9 @@ final class Router
             case 'begivenheder':
                 $data = Preview::events($p, $this->filters());
                 break;
+            case 'motiver':
+                $data = Preview::motifs($p, $this->filters());
+                break;
             case 'soeg':
                 $data = Preview::search((string) wp_unslash($_GET['q'] ?? ''), $p);
                 break;
@@ -166,7 +170,8 @@ final class Router
             case 'person':
             case 'band':
             case 'begivenhed':
-                $fn = ['person' => 'person', 'band' => 'band', 'begivenhed' => 'event'][$view];
+            case 'motiv':
+                $fn = ['person' => 'person', 'band' => 'band', 'begivenhed' => 'event', 'motiv' => 'motif'][$view];
                 $data = Preview::$fn($slug, $p);
                 if ($data === null) {
                     // Findes siden for godkendte? Så login – ellers samme svar som en ukendt adresse.
@@ -189,7 +194,7 @@ final class Router
     private function filters(): array
     {
         $f = [];
-        foreach (['q', 'kategori' => 'category', 'aar' => 'year', 'bogstav' => 'letter', 'sort' => 'sort', 'side' => 'page'] as $from => $to) {
+        foreach (['q', 'kategori' => 'category', 'aar' => 'year', 'bogstav' => 'letter', 'sort' => 'sort', 'side' => 'page', 'type' => 'type'] as $from => $to) {
             $from = is_int($from) ? $to : $from;
             if (isset($_GET[$from]) && $_GET[$from] !== '') {
                 $f[$to] = sanitize_text_field(wp_unslash((string) $_GET[$from]));
@@ -226,6 +231,7 @@ final class Router
             'system_name' => (string) Settings::get('system_name'),
             'contact' => Preview::contact($p),
             'intro' => (string) Settings::get('preview_intro'),
+            'motifs' => Preview::hasMotifs($p),
         ];
     }
 
@@ -316,7 +322,7 @@ final class Router
         if ($c === null) {
             return $parts;
         }
-        $titles = ['arkiv' => 'Arkiv', 'bands' => 'Bands', 'begivenheder' => 'Begivenheder', 'kontakt' => 'Kontakt', 'login' => 'Log ind', 'soeg' => 'Søgning', '404' => 'Ikke fundet', 'adgang' => 'Adgang'];
+        $titles = ['arkiv' => 'Arkiv', 'bands' => 'Bands', 'begivenheder' => 'Begivenheder', 'motiver' => 'Motiver', 'kontakt' => 'Kontakt', 'login' => 'Log ind', 'soeg' => 'Søgning', '404' => 'Ikke fundet', 'adgang' => 'Adgang'];
         $parts['title'] = is_array($c['data']) && isset($c['data']['name']) ? (string) $c['data']['name'] : ($titles[$c['view']] ?? $parts['title'] ?? '');
         $parts['site'] = $c['system_name'];
         unset($parts['tagline']);

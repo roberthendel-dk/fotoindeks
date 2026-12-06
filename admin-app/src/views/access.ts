@@ -7,7 +7,7 @@ import { forgetGroups } from '../share.js';
 import { checked, formDialog, seg, segValue, val, visSelect, bindSeg } from '../rel.js';
 
 interface Invitation { uid: string; label: string; email: string | null; max_uses: number | null; use_count: number; expires_at: string | null; revoked_at: string | null; last_used_at: string | null; created_at: string; state: 'aktiv' | 'udløbet' | 'tilbagekaldt' | 'opbrugt'; sessions: number; group: string | null; group_name: string | null }
-export interface Group { uid: string; name: string; description: string | null; has_password: boolean; email_domains: string[]; shared: Partial<Record<'person' | 'band' | 'organization' | 'event' | 'archive_link', number>>; users: number; sessions: number }
+export interface Group { uid: string; name: string; description: string | null; has_password: boolean; email_domains: string[]; shared: Partial<Record<'person' | 'band' | 'organization' | 'event' | 'archive_link' | 'motif', number>>; users: number; sessions: number }
 type AccessLevel = 'preview' | 'laeser' | 'redaktoer' | 'tilpasset';
 interface User { id: number; name: string; email: string; login: string; access: AccessLevel; rights: string[]; login_method: 'kode' | 'mail'; group: string | null; group_name: string | null; last_login: string | null }
 interface Rights { areas: Record<string, string>; presets: Record<string, string[]> }
@@ -54,7 +54,7 @@ export async function renderAccess(target: HTMLElement): Promise<void> {
 
   const shared = (g: Group) => {
     const n = (k: keyof Group['shared'], one: string, many: string) => { const v = g.shared[k] ?? 0; return v ? `${v} ${v === 1 ? one : many}` : ''; };
-    return [n('event', 'begivenhed', 'begivenheder'), n('person', 'person', 'personer'), n('band', 'band', 'bands'), n('organization', 'organisation', 'organisationer'), n('archive_link', 'link', 'links')].filter(Boolean).join(', ') || '<span class="muted">Intet endnu</span>';
+    return [n('event', 'begivenhed', 'begivenheder'), n('person', 'person', 'personer'), n('band', 'band', 'bands'), n('organization', 'organisation', 'organisationer'), n('motif', 'motiv', 'motiver'), n('archive_link', 'link', 'links')].filter(Boolean).join(', ') || '<span class="muted">Intet endnu</span>';
   };
   const grpRow = (g: Group) => `<tr data-uid="${esc(g.uid)}">
       <td><b>${esc(g.name)}</b>${g.description ? `<div class="muted" style="font-size:12px">${esc(g.description)}</div>` : ''}</td>
@@ -251,7 +251,7 @@ async function editGroup(target: HTMLElement, g: Group | null): Promise<void> {
   void renderAccess(target);
 }
 
-const TYPE_LABEL: Record<string, string> = { event: 'Begivenheder', person: 'Personer', band: 'Bands', organization: 'Organisationer', archive_link: 'Links' };
+const TYPE_LABEL: Record<string, string> = { event: 'Begivenheder', person: 'Personer', band: 'Bands', organization: 'Organisationer', motif: 'Motiver', archive_link: 'Links' };
 const VIS_LABEL: Record<string, string> = { offentlig: 'Offentlig', godkendte: 'Kun godkendte', ikke_offentlig: 'Ikke-offentlig – ses ikke' };
 
 async function showShares(g: Group): Promise<void> {

@@ -5,10 +5,10 @@ import { $, esc } from './util.js';
 import { toast } from './ui.js';
 import { formDialog } from './rel.js';
 
-export type ShareType = 'person' | 'band' | 'organization' | 'event' | 'archive_link';
+export type ShareType = 'person' | 'band' | 'organization' | 'event' | 'archive_link' | 'motif';
 interface GroupLite { uid: string; name: string }
 
-const NOUN: Record<ShareType, string> = { person: 'personen', band: 'bandet', organization: 'organisationen', event: 'begivenheden', archive_link: 'linket' };
+const NOUN: Record<ShareType, string> = { person: 'personen', band: 'bandet', organization: 'organisationen', event: 'begivenheden', archive_link: 'linket', motif: 'motivet' };
 let groupsCache: { at: number; list: GroupLite[] } | null = null;
 
 async function groups(): Promise<GroupLite[]> {

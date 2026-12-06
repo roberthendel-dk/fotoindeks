@@ -5,6 +5,7 @@ namespace Fotoindeks\Preview;
 
 use Fotoindeks\Database\Db;
 use Fotoindeks\Domain\Events;
+use Fotoindeks\Domain\Motifs;
 use Fotoindeks\Domain\Participation;
 use Fotoindeks\Domain\SearchIndex;
 use Fotoindeks\Media\ImageEndpoint;
@@ -34,6 +35,7 @@ final class Preview
         'alt', 'src', 'large', 'genre', 'founded', 'dissolved', 'members', 'former', 'event_type', 'series', 'organizer', 'persons',
         'participation', 'others', 'years', 'letters', 'perspective', 'contact', 'email', 'phone', 'web', 'intro', 'counts', 'individual',
         'original', 'results', 'query', 'categories_all', 'groups', 'host', 'list', 'person', 'band', 'event', 'photo_years', 'id_hint',
+        'motif_type', 'place', 'motifs', 'types', 'caption',
     ];
 
     private const STATUS_LABEL = [
@@ -161,7 +163,7 @@ final class Preview
     private static function cover(string $kind, int $id, ?int $primaryId, string $p, string $alt): ?array
     {
         global $wpdb;
-        [$t, $fk] = $kind === 'person' ? ['image_persons', 'person_id'] : ['image_bands', 'band_id'];
+        [$t, $fk] = ['person' => ['image_persons', 'person_id'], 'band' => ['image_bands', 'band_id'], 'motif' => ['image_motifs', 'motif_id']][$kind];
         $vis = self::imageVisibleSql($p);
         $r = null;
         if ($primaryId) {
@@ -572,6 +574,96 @@ final class Preview
         ];
     }
 
+    // ------------------------------------------------------------------ Motiver (genrefotos m.m.)
+
+    /** Findes der mindst ét motiv, perspektivet kan se (til menuen)? */
+    public static function hasMotifs(string $p): bool
+    {
+        if (!self::ok($p)) {
+            return false;
+        }
+        global $wpdb;
+        return (bool) $wpdb->get_var('SELECT 1 FROM ' . Db::t('motifs') . ' m WHERE m.deleted_at IS NULL AND ' . self::v($p, 'm.visibility', [['motif', 'm.id']]) . ' LIMIT 1');
+    }
+
+    /** Antal synlige billeder af et motiv i perspektivet (beregnes altid live – ingen cache). */
+    private static function motifImageCount(int $id, string $p): int
+    {
+        global $wpdb;
+        return (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . Db::t('image_motifs') . ' x JOIN ' . Db::t('images') . ' i ON i.id = x.image_id WHERE x.motif_id = %d AND ' . self::imageVisibleSql($p), $id));
+    }
+
+    /** @param array<string,mixed> $f q, type */
+    public static function motifs(string $p, array $f = []): array
+    {
+        if (!self::ok($p)) {
+            return ['items' => [], 'total' => 0, 'types' => []];
+        }
+        global $wpdb;
+        $base = 'm.deleted_at IS NULL AND ' . self::v($p, 'm.visibility', [['motif', 'm.id']]);
+        $where = $base;
+        $args = [];
+        $q = Text::clean((string) ($f['q'] ?? ''));
+        if ($q !== '') {
+            $ids = [];
+            foreach (SearchIndex::find('motif', $q, 300) as $id => $m) {
+                $ids[] = (int) $id; // også emneord og sted – de er offentlige felter på et synligt motiv
+            }
+            if ($ids === []) {
+                return ['items' => [], 'total' => 0, 'types' => []];
+            }
+            $where .= ' AND m.id IN (' . Db::placeholders($ids) . ')';
+            $args = $ids;
+        }
+        $types = [];
+        $typeSql = 'SELECT m.motif_type AS t, COUNT(*) AS n FROM ' . Db::t('motifs') . " m WHERE {$where} GROUP BY m.motif_type";
+        foreach ($wpdb->get_results($args ? $wpdb->prepare($typeSql, ...$args) : $typeSql, ARRAY_A) ?: [] as $r) {
+            if (isset(Motifs::TYPES[$r['t']])) {
+                $types[] = ['slug' => $r['t'], 'name' => Motifs::TYPES[$r['t']], 'total' => (int) $r['n']];
+            }
+        }
+        if (!empty($f['type']) && isset(Motifs::TYPES[$f['type']])) {
+            $where .= ' AND m.motif_type = %s';
+            $args[] = (string) $f['type'];
+        }
+        $sql = 'SELECT m.id, m.slug, m.name, m.motif_type, m.place, m.visibility, m.primary_image_id FROM ' . Db::t('motifs') . " m WHERE {$where} ORDER BY m.sort_name";
+        $rows = $wpdb->get_results($args ? $wpdb->prepare($sql, ...$args) : $sql, ARRAY_A) ?: [];
+        $items = array_map(static fn(array $r): array => [
+            'type' => 'motif', 'slug' => $r['slug'], 'url' => self::url('motiv', $r['slug']), 'name' => $r['name'],
+            'motif_type' => Motifs::TYPES[$r['motif_type']] ?? '', 'place' => $r['place'], 'gk_only' => self::gkOnly($p, $r['visibility']),
+            'images' => self::motifImageCount((int) $r['id'], $p),
+            'image' => self::cover('motif', (int) $r['id'], $r['primary_image_id'] ? (int) $r['primary_image_id'] : null, $p, $r['name']),
+        ], $rows);
+        return ['items' => $items, 'total' => count($items), 'types' => $types];
+    }
+
+    public static function motif(string $slug, string $p): ?array
+    {
+        if (!self::ok($p)) {
+            return null;
+        }
+        global $wpdb;
+        $m = $wpdb->get_row($wpdb->prepare('SELECT m.* FROM ' . Db::t('motifs') . ' m WHERE m.slug = %s AND m.deleted_at IS NULL AND ' . self::v($p, 'm.visibility', [['motif', 'm.id']]), $slug), ARRAY_A);
+        if (!$m) {
+            return null;
+        }
+        $id = (int) $m['id'];
+        $rows = $wpdb->get_results($wpdb->prepare('SELECT i.uid, i.attachment_id, i.caption, i.visibility, i.sort_date, i.location_id FROM ' . Db::t('image_motifs') . ' x JOIN ' . Db::t('images') . ' i ON i.id = x.image_id WHERE x.motif_id = %d AND ' . self::imageVisibleSql($p) . ' ORDER BY x.sort_order, i.id LIMIT 500', $id), ARRAY_A) ?: [];
+        $images = array_map(static fn(array $r): array => self::img($r['uid'], (int) $r['attachment_id'], $r['caption'] ?: $m['name']) + self::original($r['uid'], $p)
+            + ['gk_only' => self::gkOnly($p, $r['visibility']), 'year' => self::year($r['sort_date']), 'location' => self::location($r['location_id'] ? (int) $r['location_id'] : null), 'caption' => $r['caption'] ?: null], $rows);
+        $years = array_values(array_filter(array_column($images, 'year')));
+        $tags = $wpdb->get_col($wpdb->prepare('SELECT t.name FROM ' . Db::t('motif_tags') . ' x JOIN ' . Db::t('tags') . ' t ON t.id = x.tag_id WHERE x.motif_id = %d ORDER BY t.name', $id)) ?: [];
+        return [
+            'type' => 'motif', 'slug' => $m['slug'], 'url' => self::url('motiv', $m['slug']), 'name' => $m['name'],
+            'motif_type' => Motifs::TYPES[$m['motif_type']] ?? '', 'place' => $m['place'], 'categories' => $tags, 'gk_only' => self::gkOnly($p, $m['visibility']),
+            'description' => (int) $m['description_visible'] && $m['description_public'] ? wp_strip_all_tags((string) $m['description_public']) : null,
+            'counts' => ['images' => count($images), 'first_year' => $years ? min($years) : null, 'last_year' => $years ? max($years) : null],
+            'image' => self::cover('motif', $id, $m['primary_image_id'] ? (int) $m['primary_image_id'] : null, $p, $m['name']),
+            'images' => $images,
+            'links' => self::links('motif', $id, $m['visibility'], $p),
+        ];
+    }
+
     // ------------------------------------------------------------------ Begivenheder
 
     public static function events(string $p, array $f = []): array
@@ -686,6 +778,7 @@ final class Preview
             'persons' => array_slice(self::persons($p, ['q' => $q])['items'], 0, 20),
             'bands' => array_slice(self::bands($p, ['q' => $q])['items'], 0, 20),
             'events' => array_slice(self::events($p, ['q' => $q])['items'], 0, 20),
+            'motifs' => array_slice(self::motifs($p, ['q' => $q])['items'], 0, 20),
         ]];
     }
 
@@ -703,8 +796,8 @@ final class Preview
     {
         global $wpdb;
         $in = self::in('pub');
-        $urls = [home_url('/'), home_url('/bands/'), home_url('/begivenheder/')];
-        foreach (['persons' => 'person', 'bands' => 'band', 'events' => 'begivenhed'] as $t => $kind) {
+        $urls = [home_url('/'), home_url('/bands/'), home_url('/begivenheder/'), home_url('/motiver/')];
+        foreach (['persons' => 'person', 'bands' => 'band', 'events' => 'begivenhed', 'motifs' => 'motiv'] as $t => $kind) {
             foreach ($wpdb->get_col('SELECT slug FROM ' . Db::t($t) . " WHERE deleted_at IS NULL AND visibility IN {$in} ORDER BY id") ?: [] as $slug) {
                 $urls[] = self::url($kind, (string) $slug);
             }

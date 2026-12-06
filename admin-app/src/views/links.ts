@@ -136,7 +136,7 @@ export function linksSection(links: ArchiveLink[], deleted: boolean): string {
 }
 
 /** Knapper i linksektionen: tilføj (nyt eller eksisterende) og fjern fra profilen. */
-export function bindLinks(box: HTMLElement, type: 'person' | 'band' | 'organization' | 'event', uid: string, name: string, reload: () => Promise<void>, guarded: (fn: () => Promise<void>) => Promise<void>): void {
+export function bindLinks(box: HTMLElement, type: 'person' | 'band' | 'organization' | 'event' | 'motif', uid: string, name: string, reload: () => Promise<void>, guarded: (fn: () => Promise<void>) => Promise<void>): void {
   const sec = box.querySelector('#sec-links');
   sec?.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('[data-links]') as HTMLElement | null;

@@ -47,6 +47,7 @@ final class Routes
             'providers' => ArchiveLinks::providers(),
             'event_types' => Events::types(),
             'organization_types' => Organizations::types(),
+            'motif_types' => \Fotoindeks\Domain\Motifs::types(),
             'participation' => ['individuel' => 'Individuelt', 'gruppe' => 'I gruppe', 'relateret' => 'Ikke bekræftet'],
             'shoot_types' => ['portraet' => 'Portræt', 'koncert' => 'Koncert', 'gruppe' => 'Gruppe', 'presse' => 'Presse', 'sport' => 'Sport', 'reportage' => 'Reportage', 'andet' => 'Andet'],
             'sorts' => ['navn' => 'Navn', 'efternavn' => 'Efternavn', 'seneste' => 'Seneste fotografering', 'foerste' => 'Første fotografering', 'begivenheder' => 'Antal begivenheder', 'billeder' => 'Antal billeder', 'oprettet' => 'Oprettet', 'aendret' => 'Senest ændret'],
@@ -96,7 +97,7 @@ final class Routes
 
         // ---- Bands, organisationer og begivenheder: samme mønster som personer
         $U = '(?P<uid>[0-9A-HJKMNP-TV-Z]{26})';
-        foreach (['bands' => Bands::class, 'organizations' => Organizations::class, 'events' => Events::class] as $path => $cls) {
+        foreach (['bands' => Bands::class, 'organizations' => Organizations::class, 'events' => Events::class, 'motifs' => \Fotoindeks\Domain\Motifs::class] as $path => $cls) {
             $r("/{$path}", 'GET', static fn(WP_REST_Request $q): array => $cls::list($q->get_query_params()));
             $r("/{$path}", 'POST', static fn(WP_REST_Request $q): WP_REST_Response => new WP_REST_Response($cls::get($cls::create(self::body($q))['uid']), 201));
             $r("/{$path}/{$U}", 'GET', static fn(WP_REST_Request $q): array => $cls::get((string) $q['uid']));
@@ -114,6 +115,7 @@ final class Routes
             });
         }
         $r('/bands/duplicates', 'GET', static fn(WP_REST_Request $q): array => Bands::duplicates((string) $q->get_param('name'), $q->get_param('except') ? (string) $q->get_param('except') : null));
+        $r('/motifs/duplicates', 'GET', static fn(WP_REST_Request $q): array => \Fotoindeks\Domain\Motifs::duplicates((string) $q->get_param('name'), $q->get_param('except') ? (string) $q->get_param('except') : null));
         $r('/organizations/duplicates', 'GET', static fn(WP_REST_Request $q): array => Organizations::duplicates((string) $q->get_param('name'), $q->get_param('except') ? (string) $q->get_param('except') : null));
         $r('/events/suggest', 'GET', static fn(WP_REST_Request $q): array => Events::suggest((string) $q->get_param('name'), is_numeric($q->get_param('year')) ? (int) $q->get_param('year') : null, $q->get_param('except') ? (string) $q->get_param('except') : null));
 
@@ -249,7 +251,7 @@ final class Routes
             ArchiveLinks::attach((string) $q['uid'], (string) ($b['type'] ?? ''), (string) ($b['target'] ?? ''));
             return ArchiveLinks::get((string) $q['uid']);
         });
-        $r("/archive-links/{$U}/targets/(?P<type>person|band|organization|event|photoshoot)/(?P<target>[0-9A-HJKMNP-TV-Z]{26})", 'DELETE', static function (WP_REST_Request $q): array {
+        $r("/archive-links/{$U}/targets/(?P<type>person|band|organization|event|photoshoot|motif)/(?P<target>[0-9A-HJKMNP-TV-Z]{26})", 'DELETE', static function (WP_REST_Request $q): array {
             ArchiveLinks::detach((string) $q['uid'], (string) $q['type'], (string) $q['target']);
             return ArchiveLinks::get((string) $q['uid']);
         });
@@ -289,11 +291,11 @@ final class Routes
         $r('/stats', 'GET', static fn(WP_REST_Request $q): array => \Fotoindeks\Domain\Stats::all($q->get_query_params()));
         $r('/quality', 'GET', static fn(): array => \Fotoindeks\Domain\Quality::report());
         $r('/trash', 'GET', static fn(): array => \Fotoindeks\Domain\Trash::list());
-        $r('/trash/(?P<type>persons|bands|organizations|events|images)/' . $U . '/restore', 'POST', static function (WP_REST_Request $q): array {
+        $r('/trash/(?P<type>persons|bands|organizations|events|images|motifs)/' . $U . '/restore', 'POST', static function (WP_REST_Request $q): array {
             \Fotoindeks\Domain\Trash::restore((string) $q['type'], (string) $q['uid']);
             return ['restored' => true];
         });
-        $r('/trash/(?P<type>persons|bands|organizations|events|images)/' . $U, 'DELETE', static function (WP_REST_Request $q): array {
+        $r('/trash/(?P<type>persons|bands|organizations|events|images|motifs)/' . $U, 'DELETE', static function (WP_REST_Request $q): array {
             \Fotoindeks\Domain\Trash::purge((string) $q['type'], (string) $q['uid']);
             return ['deleted' => true];
         });
@@ -343,7 +345,7 @@ final class Routes
             return $G::all();
         });
         $r("/groups/{$U}/shares", 'GET', static fn(WP_REST_Request $q): array => $G::shares((string) $q['uid']));
-        $T = '(?P<type>person|band|organization|event|archive_link)';
+        $T = '(?P<type>person|band|organization|event|archive_link|motif)';
         $r("/shares/{$T}/{$U}", 'GET', static fn(WP_REST_Request $q): array => ['groups' => $G::sharedWith((string) $q['type'], (string) $q['uid'])]);
         $r("/shares/{$T}/{$U}", 'PUT', static function (WP_REST_Request $q) use ($G): array {
             $b = self::body($q);

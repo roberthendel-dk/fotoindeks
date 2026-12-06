@@ -13,6 +13,7 @@ final class Duplicates
         'band' => ['bands', 'band_aliases', 'band_id'],
         'organization' => ['organizations', 'organization_aliases', 'organization_id'],
         'event' => ['events', null, null],
+        'motif' => ['motifs', 'motif_aliases', 'motif_id'],
     ];
 
     /** @return list<array<string,mixed>> */

@@ -230,6 +230,10 @@ final class Backup
             SearchIndex::syncEvent($id);
             $n++;
         }
+        foreach (array_map('intval', $wpdb->get_col('SELECT id FROM ' . Db::t('motifs') . ' WHERE deleted_at IS NULL') ?: []) as $id) {
+            SearchIndex::syncMotif($id);
+            $n++;
+        }
         foreach (array_map('intval', $wpdb->get_col('SELECT id FROM ' . Db::t('event_series') . ' WHERE deleted_at IS NULL') ?: []) as $id) {
             SearchIndex::syncSeries($id);
         }

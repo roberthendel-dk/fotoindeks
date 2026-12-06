@@ -172,6 +172,7 @@ export interface Meta {
   sorts: Record<string, string>;
   event_types: { id: number; name: string }[];
   organization_types: { id: number; name: string }[];
+  motif_types: { id: string; name: string }[];
   participation: Record<Participation, string>;
   shoot_types: Record<string, string>;
   link_types: Record<string, string>;
@@ -243,6 +244,17 @@ export interface Band {
   deleted: boolean; created_at: string; updated_at: string;
 }
 
+export interface MotifListItem {
+  uid: string; name: string; type: string; type_name: string; place: string | null; image_count: number; visibility: Visibility; letter: string; match?: string;
+}
+
+export interface Motif {
+  uid: string; slug: string; name: string; type: string; type_name: string; place: string | null; aliases: string[]; tags: string[];
+  description_public: string | null; description_visible: boolean; notes_internal: string | null; visibility: Visibility;
+  images: { items: Image[]; primary: string | null }; archive_links: ArchiveLink[];
+  deleted: boolean; created_at: string; updated_at: string;
+}
+
 export interface OrgListItem {
   uid: string; name: string; type: string | null; country: string | null; city: string | null;
   members_current: number; event_count: number; visibility: Visibility; letter: string; match?: string;
@@ -292,7 +304,7 @@ export interface EventDetail {
   deleted: boolean; created_at: string; updated_at: string;
 }
 
-export interface LookupHit { uid: string; name: string; sub: string | null; type: 'person' | 'band' | 'organization' | 'event' | 'archive_link'; exact: boolean }
+export interface LookupHit { uid: string; name: string; sub: string | null; type: 'person' | 'band' | 'organization' | 'event' | 'archive_link' | 'motif'; exact: boolean }
 
 // ---- Fase 4: billeder og arkivlinks
 
@@ -310,7 +322,7 @@ export interface Image {
   event: { uid: string; name: string; visibility: Visibility } | null;
   photoshoot: { uid: string; name: string } | null;
   archive_link: { uid: string; title: string; url: string } | null;
-  persons: { uid: string; name: string }[]; bands: { uid: string; name: string }[]; tags: string[];
+  persons: { uid: string; name: string }[]; bands: { uid: string; name: string }[]; motifs: { uid: string; name: string }[]; tags: string[];
   notes_internal: string | null; visibility: Visibility; effective: Visibility; deleted: boolean; created_at: string;
 }
 

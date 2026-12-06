@@ -19,7 +19,7 @@ use Fotoindeks\Support\Ulid;
  */
 final class Groups
 {
-    public const TARGETS = ['person' => 'persons', 'band' => 'bands', 'organization' => 'organizations', 'event' => 'events', 'archive_link' => 'archive_links'];
+    public const TARGETS = ['person' => 'persons', 'band' => 'bands', 'organization' => 'organizations', 'event' => 'events', 'archive_link' => 'archive_links', 'motif' => 'motifs'];
     public const USER_META = 'fotoindeks_group';
 
     /** @return list<array<string,mixed>> */
@@ -225,7 +225,7 @@ final class Groups
         global $wpdb;
         $gid = self::idForUid($groupUid);
         $out = [];
-        $names = ['person' => 'display_name', 'band' => 'name', 'organization' => 'name', 'event' => 'name', 'archive_link' => 'title'];
+        $names = ['person' => 'display_name', 'band' => 'name', 'organization' => 'name', 'event' => 'name', 'archive_link' => 'title', 'motif' => 'name'];
         foreach (self::TARGETS as $type => $table) {
             $out[$type] = $wpdb->get_results($wpdb->prepare('SELECT t.uid, t.' . $names[$type] . ' AS name, t.visibility FROM ' . Db::t('access_grants') . ' x JOIN ' . Db::t($table) . " t ON t.id = x.target_id AND t.deleted_at IS NULL WHERE x.group_id = %d AND x.target_type = %s ORDER BY 2", $gid, $type), ARRAY_A) ?: [];
         }
@@ -234,7 +234,6 @@ final class Groups
 
     // ------------------------------------------------------------------ Brugere med egen kode
 
-    /** Godkendte brugere med eget login (WordPress-brugere med rollen Preview). */
     /** Roller, der kan styres herfra (aldrig administratorer). */
     public const USER_ROLES = ['fotoindeks_preview', Capabilities::STAFF_ROLE];
     public const LOGIN_META = 'fotoindeks_login';

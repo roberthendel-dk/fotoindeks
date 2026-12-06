@@ -8,6 +8,7 @@ use Fotoindeks\Media\ImageEndpoint;
 use Fotoindeks\Media\Storage;
 use Fotoindeks\Support\Input;
 use Fotoindeks\Support\Settings;
+use Fotoindeks\Support\Text;
 use Fotoindeks\Support\Ulid;
 
 /**
@@ -17,13 +18,13 @@ use Fotoindeks\Support\Ulid;
  */
 final class Images
 {
-    private const TAG = ['person' => ['image_persons', 'person_id', 'persons'], 'band' => ['image_bands', 'band_id', 'bands']];
+    private const TAG = ['person' => ['image_persons', 'person_id', 'persons'], 'band' => ['image_bands', 'band_id', 'bands'], 'motif' => ['image_motifs', 'motif_id', 'motifs']];
 
     // ------------------------------------------------------------------ Oprettelse
 
     /**
      * Uploader et billede og markerer det. Afvises markeringerne (fx billedgrænsen), slettes filen igen.
-     * @param array<string,mixed> $d event, photoshoot, persons[], bands[], caption, date, location, visibility, archive_link, tags[], notes_internal
+     * @param array<string,mixed> $d event, photoshoot, persons[], bands[], motifs[] (ingen billedgrænse), caption, date, location, visibility, archive_link, tags[], notes_internal
      */
     public static function create(string $tmpPath, string $originalName, array $d): array
     {
@@ -116,6 +117,7 @@ final class Images
                 // Et billede i papirkurven kan ikke være primært.
                 $wpdb->update(Db::t('persons'), ['primary_image_id' => null], ['primary_image_id' => $id]);
                 $wpdb->update(Db::t('bands'), ['primary_image_id' => null], ['primary_image_id' => $id]);
+                $wpdb->update(Db::t('motifs'), ['primary_image_id' => null], ['primary_image_id' => $id]);
                 return [];
             });
         });
@@ -290,12 +292,12 @@ final class Images
             $a = (string) ($d['archive_link'] ?? '');
             $out['row']['archive_link_id'] = $a === '' ? null : ArchiveLinks::idForUid($a);
         }
-        foreach (['persons' => 'person', 'bands' => 'band'] as $key => $kind) {
+        foreach (['persons' => 'person', 'bands' => 'band', 'motifs' => 'motif'] as $key => $kind) {
             if ($in->has($key)) {
                 $ids = [];
                 foreach ((array) $d[$key] as $u) {
                     $u = is_array($u) ? (string) ($u['uid'] ?? '') : (string) $u;
-                    $ids[] = $kind === 'person' ? Persons::idForUid($u) : Bands::idForUid($u);
+                    $ids[] = match ($kind) { 'person' => Persons::idForUid($u), 'band' => Bands::idForUid($u), default => Motifs::idForUid($u) };
                 }
                 $out[$key] = array_values(array_unique($ids));
             }
@@ -338,7 +340,7 @@ final class Images
     private static function writeTags(int $id, array $clean): void
     {
         global $wpdb;
-        foreach (['persons' => 'person', 'bands' => 'band'] as $key => $kind) {
+        foreach (['persons' => 'person', 'bands' => 'band', 'motifs' => 'motif'] as $key => $kind) {
             if (!isset($clean[$key])) {
                 continue;
             }
@@ -369,7 +371,7 @@ final class Images
     {
         global $wpdb;
         [$table, $fk] = self::TAG[$kind] ?? throw new ValidationError('Ukendt type.', [], 404);
-        $tid = $kind === 'person' ? Persons::idForUid($targetUid) : Bands::idForUid($targetUid);
+        $tid = self::targetId($kind, $targetUid);
         Db::transaction(static function () use ($wpdb, $table, $fk, $tid, $imageUids): void {
             $n = 0;
             foreach ($imageUids as $u) {
@@ -383,16 +385,21 @@ final class Images
     {
         global $wpdb;
         [$table, $fk, $owner] = self::TAG[$kind] ?? throw new ValidationError('Ukendt type.', [], 404);
-        $tid = $kind === 'person' ? Persons::idForUid($targetUid) : Bands::idForUid($targetUid);
+        $tid = self::targetId($kind, $targetUid);
         $iid = null;
         if ($imageUid !== null && $imageUid !== '') {
             $iid = self::idForUid($imageUid);
             if (!$wpdb->get_var($wpdb->prepare('SELECT 1 FROM ' . Db::t($table) . " WHERE image_id = %d AND {$fk} = %d", $iid, $tid))) {
-                throw new ValidationError('Det primære billede skal være et billede, som ' . ($kind === 'person' ? 'personen' : 'bandet') . ' er markeret på.', ['image' => 'ikke_markeret']);
+                throw new ValidationError('Det primære billede skal være et billede, som ' . ['person' => 'personen', 'band' => 'bandet', 'motif' => 'motivet'][$kind] . ' er markeret på.', ['image' => 'ikke_markeret']);
             }
         }
         $wpdb->update(Db::t($owner), ['primary_image_id' => $iid, 'updated_at' => Db::now()], ['id' => $tid]);
         AuditLog::log('ret', $kind, $targetUid, $iid ? 'Primært billede valgt' : 'Primært billede fjernet');
+    }
+
+    private static function targetId(string $kind, string $uid): int
+    {
+        return match ($kind) { 'person' => Persons::idForUid($uid), 'band' => Bands::idForUid($uid), default => Motifs::idForUid($uid) };
     }
 
     // ------------------------------------------------------------------ Læsning
@@ -440,6 +447,10 @@ final class Images
         foreach ($wpdb->get_results($wpdb->prepare('SELECT x.image_id, b.uid, b.name FROM ' . Db::t('image_bands') . ' x JOIN ' . Db::t('bands') . " b ON b.id = x.band_id WHERE x.image_id IN ({$ph}) ORDER BY b.sort_name", ...$ids), ARRAY_A) ?: [] as $r) {
             $bands[(int) $r['image_id']][] = ['uid' => $r['uid'], 'name' => $r['name']];
         }
+        $motifs = [];
+        foreach ($wpdb->get_results($wpdb->prepare('SELECT x.image_id, m.uid, m.name FROM ' . Db::t('image_motifs') . ' x JOIN ' . Db::t('motifs') . " m ON m.id = x.motif_id WHERE x.image_id IN ({$ph}) ORDER BY m.sort_name", ...$ids), ARRAY_A) ?: [] as $r) {
+            $motifs[(int) $r['image_id']][] = ['uid' => $r['uid'], 'name' => $r['name']];
+        }
         $tags = [];
         foreach ($wpdb->get_results($wpdb->prepare('SELECT x.image_id, t.name FROM ' . Db::t('image_tags') . ' x JOIN ' . Db::t('tags') . " t ON t.id = x.tag_id WHERE x.image_id IN ({$ph}) ORDER BY t.name", ...$ids), ARRAY_A) ?: [] as $r) {
             $tags[(int) $r['image_id']][] = $r['name'];
@@ -463,7 +474,7 @@ final class Images
                 'event' => $r['event_id'] === null ? null : ['uid' => $r['event_uid'], 'name' => $r['event_name'], 'visibility' => $r['evis']],
                 'photoshoot' => $r['photoshoot_id'] === null ? null : ['uid' => $r['shoot_uid'], 'name' => $r['shoot_name']],
                 'archive_link' => $r['archive_link_id'] === null ? null : ['uid' => $r['link_uid'], 'title' => $r['link_title'], 'url' => $r['link_url']],
-                'persons' => $persons[$id] ?? [], 'bands' => $bands[$id] ?? [], 'tags' => $tags[$id] ?? [],
+                'persons' => $persons[$id] ?? [], 'bands' => $bands[$id] ?? [], 'motifs' => $motifs[$id] ?? [], 'tags' => $tags[$id] ?? [],
                 'notes_internal' => $r['notes_internal'],
                 'visibility' => $r['visibility'],
                 'effective' => Participation::effective($r['visibility'], $r['event_id'] !== null ? $r['evis'] : null, $r['photoshoot_id'] !== null ? $r['svis'] : null),
@@ -522,6 +533,15 @@ final class Images
         return ['groups' => $out, 'primary' => $primary === null ? null : (string) $wpdb->get_var($wpdb->prepare('SELECT uid FROM ' . Db::t('images') . ' WHERE id = %d', (int) $primary)), 'shown_per_event' => (int) Settings::get('images_shown_per_event')];
     }
 
+    /** Et motivs billeder i motivets rækkefølge (ingen billedgrænse) og det primære billede. */
+    public static function forMotif(int $motifId): array
+    {
+        global $wpdb;
+        $ids = array_map('intval', $wpdb->get_col($wpdb->prepare('SELECT i.id FROM ' . Db::t('image_motifs') . ' x JOIN ' . Db::t('images') . ' i ON i.id = x.image_id AND i.deleted_at IS NULL WHERE x.motif_id = %d ORDER BY x.sort_order, i.id', $motifId)) ?: []);
+        $primary = $wpdb->get_var($wpdb->prepare('SELECT primary_image_id FROM ' . Db::t('motifs') . ' WHERE id = %d', $motifId));
+        return ['items' => self::shapeMany($ids), 'primary' => $primary === null ? null : (string) $wpdb->get_var($wpdb->prepare('SELECT uid FROM ' . Db::t('images') . ' WHERE id = %d', (int) $primary))];
+    }
+
     /** Alle billeder ved en begivenhed, med grænsestatus for hver markeret person og hvert band. */
     public static function forEvent(int $eventId): array
     {
@@ -537,7 +557,10 @@ final class Images
         return Limits::status($kind, $tid, Events::idForUid($eventUid));
     }
 
-    /** @param array<string,mixed> $f event, person, band, unassigned, trash, page, per_page */
+    /**
+     * @param array<string,mixed> $f event, person, band, motif, unassigned (uden begivenhed), loose (uden begivenhed, person, band og motiv),
+     *   q (billedtekst, emneord og sted), tag, year, visibility, trash, page, per_page
+     */
     public static function list(array $f): array
     {
         global $wpdb;
@@ -557,6 +580,40 @@ final class Images
         if (!empty($f['band'])) {
             $where[] = 'EXISTS (SELECT 1 FROM ' . Db::t('image_bands') . ' x WHERE x.image_id = i.id AND x.band_id = %d)';
             $args[] = Bands::idForUid((string) $f['band'], true);
+        }
+        if (!empty($f['motif'])) {
+            $where[] = 'EXISTS (SELECT 1 FROM ' . Db::t('image_motifs') . ' x WHERE x.image_id = i.id AND x.motif_id = %d)';
+            $args[] = Motifs::idForUid((string) $f['motif'], true);
+        }
+        if (!empty($f['loose'])) {
+            $where[] = 'i.event_id IS NULL';
+            foreach (['image_persons', 'image_bands', 'image_motifs'] as $t) {
+                $where[] = 'NOT EXISTS (SELECT 1 FROM ' . Db::t($t) . ' x WHERE x.image_id = i.id)';
+            }
+        }
+        $tagsT = Db::t('image_tags') . ' it JOIN ' . Db::t('tags') . ' t ON t.id = it.tag_id';
+        if (!empty($f['tag'])) {
+            $where[] = "EXISTS (SELECT 1 FROM {$tagsT} WHERE it.image_id = i.id AND t.name = %s)";
+            $args[] = Text::clean((string) $f['tag']);
+        }
+        $q = Text::clean((string) ($f['q'] ?? ''));
+        if ($q !== '') {
+            // Alle ord skal findes i billedtekst, emneord, sted eller motiv.
+            foreach (array_slice(array_filter(explode(' ', $q)), 0, 6) as $word) {
+                $like = '%' . $wpdb->esc_like($word) . '%';
+                $where[] = "(i.caption LIKE %s OR EXISTS (SELECT 1 FROM {$tagsT} WHERE it.image_id = i.id AND t.name LIKE %s)
+                    OR EXISTS (SELECT 1 FROM " . Db::t('locations') . ' l WHERE l.id = i.location_id AND (l.name LIKE %s OR l.city LIKE %s))
+                    OR EXISTS (SELECT 1 FROM ' . Db::t('image_motifs') . ' x JOIN ' . Db::t('motifs') . ' m ON m.id = x.motif_id WHERE x.image_id = i.id AND m.name LIKE %s))';
+                array_push($args, $like, $like, $like, $like, $like);
+            }
+        }
+        if (!empty($f['year'])) {
+            $where[] = 'i.sort_date LIKE %s';
+            $args[] = sprintf('%04d', (int) $f['year']) . '%';
+        }
+        if (!empty($f['visibility']) && in_array($f['visibility'], Input::VISIBILITY, true)) {
+            $where[] = 'i.visibility = %s';
+            $args[] = $f['visibility'];
         }
         $perPage = max(1, min(200, (int) ($f['per_page'] ?? 60)));
         $page = max(1, (int) ($f['page'] ?? 1));

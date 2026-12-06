@@ -15,6 +15,7 @@ final class Lookup
         'organization' => ['organizations', 'name', 'p.city', 'p.sort_name'],
         'event' => ['events', 'name', 'p.sort_date', 'p.sort_date DESC'],
         'archive_link' => ['archive_links', 'title', 'p.url', 'p.title'],
+        'motif' => ['motifs', 'name', 'p.place', 'p.sort_name'],
     ];
 
     /** @return list<array{uid:string,name:string,sub:?string,type:string,exact:bool}> */
@@ -70,7 +71,7 @@ final class Lookup
     public static function everything(string $q): array
     {
         $out = [];
-        foreach (['person', 'band', 'organization', 'event'] as $type) {
+        foreach (['person', 'band', 'organization', 'event', 'motif'] as $type) {
             $out[$type] = self::find($type, $q, 6);
         }
         return $out;
@@ -86,6 +87,8 @@ final class Lookup
             'organizations' => $n('organizations'),
             'events' => $n('events'),
             'photoshoots' => $n('photoshoots'),
+            'motifs' => $n('motifs'),
+            'loose_images' => (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . Db::t('images') . ' i WHERE i.deleted_at IS NULL AND i.event_id IS NULL AND NOT EXISTS (SELECT 1 FROM ' . Db::t('image_persons') . ' x WHERE x.image_id = i.id) AND NOT EXISTS (SELECT 1 FROM ' . Db::t('image_bands') . ' x WHERE x.image_id = i.id) AND NOT EXISTS (SELECT 1 FROM ' . Db::t('image_motifs') . ' x WHERE x.image_id = i.id)'),
             'events_without_participants' => (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . Db::t('events') . ' e WHERE e.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM ' . Db::t('event_persons') . ' x WHERE x.event_id = e.id) AND NOT EXISTS (SELECT 1 FROM ' . Db::t('event_bands') . ' x WHERE x.event_id = e.id)'),
             'events_without_date' => (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . Db::t('events') . ' WHERE deleted_at IS NULL AND start_year IS NULL'),
             'recent_events' => array_map(static fn(array $r): array => ['uid' => $r['uid'], 'name' => $r['name'], 'sort_date' => $r['sort_date'], 'visibility' => $r['visibility']], $wpdb->get_results('SELECT uid, name, sort_date, visibility FROM ' . Db::t('events') . ' WHERE deleted_at IS NULL ORDER BY COALESCE(sort_date, \'0000\') DESC, id DESC LIMIT 6', ARRAY_A) ?: []),

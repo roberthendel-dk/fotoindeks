@@ -285,10 +285,11 @@ export async function editImage(uid: string): Promise<boolean> {
   const img = await api<Image>('/images/' + uid);
   const persons = new Map(img.persons.map((p) => [p.uid, p.name]));
   const bands = new Map(img.bands.map((b) => [b.uid, b.name]));
+  const motifs = new Map((img.motifs ?? []).map((m) => [m.uid, m.name]));
   let link: { uid: string; title: string } | null = img.archive_link ? { uid: img.archive_link.uid, title: img.archive_link.title } : null;
   let linkUrl = img.archive_link?.url ?? '';
   let trashed = false;
-  const chips = () => [...[...persons].map(([u, n]) => `<span class="chip">${esc(n)} <button type="button" data-rm-p="${esc(u)}" aria-label="Fjern ${esc(n)}">×</button></span>`), ...[...bands].map(([u, n]) => `<span class="chip"><b>${esc(n)}</b> <span class="muted">band</span> <button type="button" data-rm-b="${esc(u)}" aria-label="Fjern ${esc(n)}">×</button></span>`)].join('') + '<button type="button" class="chip add" data-add-tag>+ Markér</button>';
+  const chips = () => [...[...persons].map(([u, n]) => `<span class="chip">${esc(n)} <button type="button" data-rm-p="${esc(u)}" aria-label="Fjern ${esc(n)}">×</button></span>`), ...[...bands].map(([u, n]) => `<span class="chip"><b>${esc(n)}</b> <span class="muted">band</span> <button type="button" data-rm-b="${esc(u)}" aria-label="Fjern ${esc(n)}">×</button></span>`), ...[...motifs].map(([u, n]) => `<span class="chip motif">${esc(n)} <span class="muted">motiv</span> <button type="button" data-rm-m="${esc(u)}" aria-label="Fjern ${esc(n)}">×</button></span>`)].join('') + '<button type="button" class="chip add" data-add-tag>+ Markér</button>';
   const ok = await formDialog('Billede', `
     <div class="img-edit"><div class="ithumb big">${imgTag(img, 'mellem')}</div><div>
       <div class="muted" style="font-size:12px">${img.event ? `${esc(img.event.name)}${img.photoshoot ? ' · ' + esc(img.photoshoot.name) : ''}` : 'Uden begivenhed'} · ${img.width}×${img.height}</div>
@@ -296,7 +297,8 @@ export async function editImage(uid: string): Promise<boolean> {
       <div class="field"><label for="ie-cap">Billedtekst</label><input class="input" id="ie-cap" name="caption" value="${esc(img.caption ?? '')}"></div>
       ${dateInputs('date', img.date, 'Dato (tom = begivenhedens)')}
       <div class="field"><label>Synlighed</label>${visSelect('visibility', img.visibility)}${img.effective !== img.visibility ? ` <span class="muted" style="font-size:12px">Gælder: ${esc(VIS_LABEL[img.effective].toLowerCase())} (begivenheden er strengere)</span>` : ''}</div>
-      <div class="field"><label for="ie-tags">Tags</label><input class="input" id="ie-tags" name="tags" value="${esc(img.tags.join(', '))}" placeholder="Adskil med komma"></div>
+      <div class="field"><label for="ie-tags">Emneord (tags)</label><input class="input" id="ie-tags" name="tags" value="${esc(img.tags.join(', '))}" placeholder="Fx regn, efterår, bymidte – adskil med komma"></div>
+      ${img.event ? '' : `<div class="field"><label for="ie-loc">Sted</label><input class="input" id="ie-loc" name="location" value="${esc(img.location ?? '')}" placeholder="Fx Axeltorv, Næstved"><div class="hint">Skriv “sted, by” eller kun byen.</div></div>`}
       <div class="field"><label for="ie-url">Link til originalen (fx i Jottacloud)</label>
         <div class="link-inline"><input class="input" id="ie-url" name="link_url" type="url" inputmode="url" autocomplete="off" value="${esc(img.archive_link?.url ?? '')}" placeholder="https://www.jottacloud.com/s/…">
           <a class="btn sm ghost" id="ie-open" href="${esc(img.archive_link?.url ?? '#')}" target="_blank" rel="noopener noreferrer" ${img.archive_link ? '' : 'hidden'}>Åbn ↗</a>
@@ -313,7 +315,7 @@ export async function editImage(uid: string): Promise<boolean> {
       const l = await api<ArchiveLink & { existing: boolean }>('/archive-links', { method: 'POST', body: { url, title: val(form, 'caption') || `${img.event?.name ?? 'Billede'} – enkelt billede`, link_type: 'billede', visibility: val(form, 'visibility') } });
       link = { uid: l.uid, title: l.title };
     }
-    await api('/images/' + uid, { method: 'PUT', body: { caption: val(form, 'caption'), date: readDate(form, 'date'), visibility: val(form, 'visibility'), tags: splitList(val(form, 'tags')), notes_internal: val(form, 'notes_internal'), persons: [...persons.keys()], bands: [...bands.keys()], archive_link: link?.uid ?? null } });
+    await api('/images/' + uid, { method: 'PUT', body: { caption: val(form, 'caption'), date: readDate(form, 'date'), visibility: val(form, 'visibility'), tags: splitList(val(form, 'tags')), notes_internal: val(form, 'notes_internal'), persons: [...persons.keys()], bands: [...bands.keys()], motifs: [...motifs.keys()], archive_link: link?.uid ?? null, ...(img.event ? {} : { location: placeFromText(val(form, 'location')) }) } });
   }, {
     wide: true,
     onOpen: (form) => {
@@ -325,9 +327,11 @@ export async function editImage(uid: string): Promise<boolean> {
         const rb = t.closest('[data-rm-b]') as HTMLElement | null;
         if (rp) persons.delete(rp.dataset.rmP!);
         if (rb) bands.delete(rb.dataset.rmB!);
+        const rm = t.closest('[data-rm-m]') as HTMLElement | null;
+        if (rm) motifs.delete(rm.dataset.rmM!);
         if (t.closest('[data-add-tag]')) {
-          void pickEntity(['person', 'band'], 'Markér på billedet', { exclude: [...persons.keys(), ...bands.keys()] }).then((p) => {
-            if (p?.uid) { (p.type === 'band' ? bands : persons).set(p.uid, p.name); box.innerHTML = chips(); }
+          void pickEntity(['person', 'band', 'motif'], 'Markér på billedet', { exclude: [...persons.keys(), ...bands.keys(), ...motifs.keys()] }).then((p) => {
+            if (p?.uid) { (p.type === 'band' ? bands : p.type === 'motif' ? motifs : persons).set(p.uid, p.name); box.innerHTML = chips(); }
           });
         }
         box.innerHTML = chips();
@@ -364,6 +368,14 @@ export async function editImage(uid: string): Promise<boolean> {
   });
   if (ok && trashed) toast('Billedet er lagt i papirkurven');
   return ok;
+}
+
+/** "Axeltorv, Næstved" → { name, city }; "Næstved" → { city }. Tom = intet sted. */
+export function placeFromText(s: string): { name: string; city: string } | null {
+  const t = s.trim();
+  if (!t) return null;
+  const i = t.lastIndexOf(',');
+  return i > 0 ? { name: t.slice(0, i).trim(), city: t.slice(i + 1).trim() } : { name: '', city: t };
 }
 
 // ---------------------------------------------------------------- Begivenhedens billeder
@@ -468,4 +480,84 @@ export function bindProfileImages(box: HTMLElement, kind: Kind, target: { uid: s
 export function avatar(ti: TargetImages, initials: string): string {
   const g = ti.groups.flatMap((x) => x.images).find((i) => i.uid === ti.primary);
   return g ? `<div class="av big photo ithumb" aria-hidden="true">${imgTag(g, 'lille')}</div>` : `<div class="av ini big" aria-hidden="true">${esc(initials)}</div>`;
+}
+
+// ---------------------------------------------------------------- Løse billeder og motiver (genrefotos)
+
+/**
+ * Upload uden begivenhed: genrefotos, steder, natur m.m. Fælles dato, sted, emneord og motiver for alle filerne.
+ * Med `motif` er motivet valgt på forhånd.
+ */
+export async function looseUpload(motif: { uid: string; name: string } | null = null): Promise<number> {
+  let done = 0;
+  let libChoice: { picks: LibraryPick[]; deleteOriginal: boolean } | null = null;
+  const motifs = new Map<string, string>(motif ? [[motif.uid, motif.name]] : []);
+  const chips = () => [...motifs].map(([u, n]) => `<span class="chip motif">${esc(n)} <button type="button" data-rm-m="${esc(u)}" aria-label="Fjern ${esc(n)}">×</button></span>`).join('') + '<button type="button" class="chip add" data-add-m>+ Motiv</button>';
+  await formDialog(motif ? `Tilføj billeder til ${motif.name}` : 'Upload løse billeder', `
+    <p class="hint" style="margin-top:0">Billeder uden begivenhed – fx genrefotos, steder, natur og stemninger. Det, du skriver her, gælder alle filerne og kan rettes pr. billede bagefter.</p>
+    <div class="field"><label>Motiver</label><div class="chips" id="lu-chips">${chips()}</div><div class="hint">Valgfrit. Uden motiv findes billedet med emneord, sted og dato under Billeder.</div></div>
+    <div class="field"><label for="lu-tags">Emneord (tags)</label><input class="input" id="lu-tags" name="tags" placeholder="Fx regn, efterår, bymidte – adskil med komma"></div>
+    <div class="grid-2"><div class="field"><label for="lu-loc">Sted</label><input class="input" id="lu-loc" name="location" placeholder="Fx Axeltorv, Næstved"></div>
+      <div class="field"><label>Synlighed</label>${visSelect('visibility', config.defaultVisibility)}</div></div>
+    ${dateInputs('date', null, 'Dato (valgfri)')}
+    <div class="field"><label for="lu-cap">Billedtekst</label><input class="input" id="lu-cap" name="caption" placeholder="Valgfri – samme tekst på alle"></div>
+    <div class="field"><label for="lu-files">Filer</label><input type="file" id="lu-files" name="files" accept="image/jpeg,image/png,image/webp" multiple></div>
+    <div class="lib-row"><button type="button" class="btn" id="lu-lib">Vælg fra mediebiblioteket …</button><span class="muted" id="lu-lib-sum">Eller hent billeder, der allerede ligger i WordPress.</span></div>
+    <div id="lu-log" class="upload-log" aria-live="polite"></div>`, 'Tilføj', async (form) => {
+    const input = $('#lu-files', form) as HTMLInputElement;
+    if (!input.files?.length && !libChoice?.picks.length) throw new Error('Vælg filer, eller vælg billeder fra mediebiblioteket.');
+    const date = readDate(form, 'date');
+    const data: Record<string, unknown> = { visibility: val(form, 'visibility'), motifs: [...motifs.keys()], tags: splitList(val(form, 'tags')), caption: val(form, 'caption') || undefined, location: placeFromText(val(form, 'location')) ?? undefined };
+    if (date.year) data.date = date;
+    const log = $('#lu-log', form) as HTMLElement;
+    const failed: string[] = [];
+    for (const f of [...Array.from(input.files ?? []), ...(libChoice?.picks ?? [])]) {
+      const li = document.createElement('div');
+      li.innerHTML = `${esc(f.name)} <progress max="100" ${f instanceof File ? 'value="0"' : ''}></progress>`;
+      log.appendChild(li);
+      try {
+        if (f instanceof File) {
+          await uploadImage(f, data, (p) => { ($('progress', li) as HTMLProgressElement).value = p; });
+          li.innerHTML = `${esc(f.name)} <span class="ok">uploadet</span>`;
+        } else {
+          const r = await importLibraryImage(f.id, data, libChoice?.deleteOriginal);
+          li.innerHTML = `${esc(f.name)} <span class="ok">hentet fra mediebiblioteket${r.original_deleted ? ', originalen slettet' : ''}</span>`;
+        }
+        done++;
+      } catch (err) {
+        li.innerHTML = `${esc(f.name)} <span class="err">${esc((err as Error).message)}</span>`;
+        failed.push(f.name);
+      }
+    }
+    input.value = '';
+    libChoice = null;
+    if (failed.length) throw new Error(`${done} gemt, ${failed.length} afvist. Se listen.`);
+  }, {
+    wide: true,
+    onOpen: (form) => {
+      const box = $('#lu-chips', form) as HTMLElement;
+      box.addEventListener('click', (e) => {
+        const t = e.target as HTMLElement;
+        const rm = t.closest('[data-rm-m]') as HTMLElement | null;
+        if (rm) { motifs.delete(rm.dataset.rmM!); box.innerHTML = chips(); }
+        if (t.closest('[data-add-m]')) void pickEntity(['motif'], 'Vælg motiv', { exclude: [...motifs.keys()] }).then((p) => { if (p?.uid) { motifs.set(p.uid, p.name); box.innerHTML = chips(); } });
+      });
+      ($('#lu-lib', form) as HTMLElement).addEventListener('click', () => void pickFromLibrary().then((c) => {
+        if (!c) return;
+        libChoice = c;
+        ($('#lu-lib-sum', form) as HTMLElement).textContent = `${c.picks.length} ${c.picks.length === 1 ? 'billede' : 'billeder'} valgt fra mediebiblioteket${c.deleteOriginal ? ' (originalerne slettes bagefter)' : ''}.`;
+      }));
+    },
+  });
+  return done;
+}
+
+/** Billedgitter (motivets billeder og billedarkivet). Klik retter billedet; ★ gør det til motivets forsidebillede. */
+export function imageGrid(images: Image[], opts: { primary?: string | null; star?: boolean } = {}): string {
+  if (images.length === 0) return '';
+  return `<div class="gallery">${images.map((img) => `<div class="gcell"><button type="button" class="gitem${img.uid === opts.primary ? ' primary' : ''}" data-img="${esc(img.uid)}" title="${esc(img.caption ?? '')}">
+      <span class="gthumb">${imgTag(img)}</span>
+      <span class="gmeta">${esc([img.caption, img.location, img.sort_date?.slice(0, 4).replace(/^0000$/, '')].filter(Boolean).join(', ') || [...img.motifs, ...img.persons].map((x) => x.name).join(', ') || 'Uden billedtekst')}</span>
+      <span class="gvis">${visBadge(img.effective)}${img.tags.length ? ` <span class="muted" style="font-size:11px">${esc(img.tags.slice(0, 3).join(', '))}</span>` : ''}</span></button>
+      ${opts.star ? `<button type="button" class="gstar${img.uid === opts.primary ? ' on' : ''}" data-star="${esc(img.uid)}" data-need="billeder" title="${img.uid === opts.primary ? 'Forsidebillede' : 'Gør til forsidebillede'}" aria-label="Forsidebillede">★</button>` : ''}</div>`).join('')}</div>`;
 }

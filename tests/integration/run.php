@@ -53,8 +53,8 @@ do_action('plugins_loaded');
 do_action('init');
 global $wpdb;
 $tables = $wpdb->get_col("SHOW TABLES LIKE '{$wpdb->prefix}fi_%'");
-check('48 tabeller oprettet', count($tables) === 48, (string) count($tables));
-check('migrationsversion er 6', (int) get_option(Migrator::OPTION) === 6, (string) get_option(Migrator::OPTION));
+check('52 tabeller oprettet', count($tables) === 52, (string) count($tables));
+check('migrationsversion er 7', (int) get_option(Migrator::OPTION) === 7, (string) get_option(Migrator::OPTION));
 check('43 standardkategorier (5 + 38)', (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}fi_categories") === 43);
 check('12 begivenhedstyper og 8 organisationstyper', (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}fi_event_types") === 12 && (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}fi_organization_types") === 8);
 check('Jottacloud er standardudbyder', $wpdb->get_var("SELECT name FROM {$wpdb->prefix}fi_archive_providers WHERE is_default = 1") === 'Jottacloud');
@@ -248,6 +248,8 @@ wp_set_current_user($fiadmin);
 require __DIR__ . '/groups.php';
 wp_set_current_user($fiadmin);
 require __DIR__ . '/rights.php';
+wp_set_current_user($fiadmin);
+require __DIR__ . '/motifs.php';
 
 // ------------------------------------------------------------ Fase 7: sikkerhed
 require __DIR__ . '/security.php';

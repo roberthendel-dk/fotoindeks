@@ -50,6 +50,7 @@ $on = static fn(string ...$views): string => in_array($v, $views, true) ? ' aria
       <a href="<?php echo esc_url(home_url('/')); ?>"<?php echo $on('arkiv', 'person'); ?>>Arkiv</a>
       <a href="<?php echo esc_url(home_url('/bands/')); ?>"<?php echo $on('bands', 'band'); ?>>Bands</a>
       <a href="<?php echo esc_url(home_url('/begivenheder/')); ?>"<?php echo $on('begivenheder', 'begivenhed'); ?>>Begivenheder</a>
+      <?php if (!empty($fi['motifs'])) : ?><a href="<?php echo esc_url(home_url('/motiver/')); ?>"<?php echo $on('motiver', 'motiv'); ?>>Motiver</a><?php endif; ?>
       <?php if ($fi['contact']) : ?><a href="<?php echo esc_url(home_url('/kontakt/')); ?>"<?php echo $on('kontakt'); ?>>Kontakt</a><?php endif; ?>
       <?php if ($fi['session'] && !$fi['admin']) : ?>
         <a class="muted" href="<?php echo esc_url($fi['logout']); ?>">Log ud</a>

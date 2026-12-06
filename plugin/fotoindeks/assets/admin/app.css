@@ -779,3 +779,16 @@ details.menu .menu-b .muted { padding: 4px 8px 2px; font-size: 11.5px; }
 .no-papirkurv :is([data-purge], [data-a="empty"]) { display: none !important; }
 .fi-readonly .side-foot .who::after { content: "Læseadgang"; display: block; font-size: 11px; color: var(--ink-3); }
 .fi-dialog [hidden] { display: none !important; }
+
+/* Motiver og billedarkivet */
+.ph-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+.ph-filters .search { flex: 1 1 280px; }
+.ph-filters select.input { width: auto; }
+.gcell { position: relative; }
+.gcell .gitem { width: 100%; }
+.gitem.primary .gthumb { outline: 2px solid var(--mark); outline-offset: -2px; }
+.gstar { position: absolute; bottom: 28px; right: 6px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, .45); color: #fff; font-size: 14px; line-height: 26px; cursor: pointer; opacity: .7; }
+.gstar:hover, .gstar:focus-visible, .gstar.on { opacity: 1; }
+.gstar.on { background: var(--mark); color: #111; }
+.chip.motif { border-style: dashed; }
+.no-billeder [data-need~="billeder"] { display: none !important; }

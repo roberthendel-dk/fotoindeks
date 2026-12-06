@@ -96,7 +96,7 @@ final class Perspective
         return 'EXISTS (SELECT 1 FROM ' . \Fotoindeks\Database\Db::t('access_grants') . " ag WHERE ag.group_id = {$gid} AND ag.target_type = '{$type}' AND ag.target_id = {$idExpr})";
     }
 
-    /** Delinger, der låser et billede (alias i) op: begivenheden eller en markeret person/et markeret band. */
+    /** Delinger, der låser et billede (alias i) op: begivenheden eller en markeret person, et band eller et motiv. */
     public static function imageUnlock(string $perspective): array
     {
         $gid = self::groupId($perspective);
@@ -108,6 +108,7 @@ final class Perspective
             ['event', 'i.event_id'],
             'EXISTS (SELECT 1 FROM ' . \Fotoindeks\Database\Db::t('image_persons') . " ip JOIN {$ag} agp ON agp.group_id = {$gid} AND agp.target_type = 'person' AND agp.target_id = ip.person_id WHERE ip.image_id = i.id)",
             'EXISTS (SELECT 1 FROM ' . \Fotoindeks\Database\Db::t('image_bands') . " ib JOIN {$ag} agb ON agb.group_id = {$gid} AND agb.target_type = 'band' AND agb.target_id = ib.band_id WHERE ib.image_id = i.id)",
+            'EXISTS (SELECT 1 FROM ' . \Fotoindeks\Database\Db::t('image_motifs') . " im JOIN {$ag} agm ON agm.group_id = {$gid} AND agm.target_type = 'motif' AND agm.target_id = im.motif_id WHERE im.image_id = i.id)",
         ];
     }
 }

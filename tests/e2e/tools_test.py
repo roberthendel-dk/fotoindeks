@@ -521,6 +521,67 @@ with sync_playwright() as p:
 
     step("rettigheder: læser og redaktør i brugerdialogen, kode uden mail, læseren kan ikke rette", user_rights)
 
+    def motifs():
+        from PIL import Image as _Img
+        files = []
+        for i, c in enumerate([(120, 120, 140), (200, 120, 60)]):
+            path = f"/tmp/fi-motiv-{i}.jpg"
+            _Img.new("RGB", (900, 600), c).save(path, "JPEG", quality=80)
+            files.append(path)
+        page.goto(BASE + "/admin/motiver")
+        page.click("#motiver-new")
+        page.fill("#motiver-qf [name='name']", "E2E Politibiler")
+        page.select_option("#motiver-qf [name='type']", "trafik")
+        page.fill("#motiver-qf [name='place']", "Næstved")
+        page.locator("#motiver-qf button[type=submit]").click()
+        expect(page.locator("h1", has_text="E2E Politibiler")).to_be_visible()
+        page.click("#mo-images [data-act=upload]")
+        d = page.locator("dialog.fi-dialog")
+        expect(d.locator("#lu-chips")).to_contain_text("E2E Politibiler")
+        d.locator("[name=tags]").fill("blålys, regn")
+        d.locator("[name=location]").fill("Axeltorv, Næstved")
+        d.locator("[name=visibility]").select_option("offentlig")
+        d.locator("#lu-files").set_input_files(files)
+        d.locator("button[type=submit]").click()
+        expect(page.locator(".toast")).to_contain_text("2 billeder tilføjet")
+        page.reload()
+        expect(page.locator("#mo-images .gitem")).to_have_count(2)
+        page.locator("#mo-images [data-star]").first.click()
+        expect(page.locator("#mo-images .gstar.on")).to_have_count(1)
+        page.screenshot(path=f"{OUT}/motiv-admin.png", full_page=True)
+        # Løst billede uden motiv – findes i billedarkivet på emneord.
+        page.goto(BASE + "/admin/billeder")
+        page.click("#ph-upload")
+        d = page.locator("dialog.fi-dialog")
+        d.locator("[name=tags]").fill("e2esolnedgang")
+        d.locator("#lu-files").set_input_files(files[0])
+        d.locator("button[type=submit]").click()
+        expect(page.locator(".toast")).to_contain_text("1 billede uploadet")
+        page.select_option("#ph-vis", "loose")
+        page.fill("#ph-q", "e2esolnedgang")
+        expect(page.locator("#ph-count")).to_have_text("1 billede")
+        page.fill("#ph-q", "blålys")
+        page.select_option("#ph-vis", "")
+        expect(page.locator("#ph-count")).to_have_text("2 billeder")
+        page.screenshot(path=f"{OUT}/billedarkiv.png", full_page=True)
+        # Preview: motivet gøres offentligt (nye motiver får standarden "Kun godkendte").
+        nonce = page.evaluate("JSON.parse(document.getElementById('fi-config').textContent).nonce")
+        h = {"X-WP-Nonce": nonce, "Content-Type": "application/json"}
+        mo = page.request.get(BASE + "/wp-json/fotoindeks/v1/admin/motifs?q=E2E%20Politibiler", headers=h).json()["items"][0]
+        r = page.request.put(BASE + f"/wp-json/fotoindeks/v1/admin/motifs/{mo['uid']}", headers=h, data=json.dumps({"visibility": "offentlig"}))
+        assert r.status == 200, r.status
+        anon = browser.new_context(viewport={"width": 1200, "height": 900}, locale="da-DK")
+        ap = anon.new_page()
+        ap.goto(BASE + "/motiver/")
+        expect(ap.locator("nav a", has_text="Motiver")).to_be_visible()
+        ap.locator(".gallery a", has_text="E2E Politibiler").click()
+        expect(ap.locator("h1")).to_have_text("E2E Politibiler")
+        expect(ap.locator(".shots .shot")).to_have_count(2)
+        ap.screenshot(path=f"{OUT}/motiv-preview.png", full_page=True)
+        anon.close()
+
+    step("motiver: opret, upload genrefotos med emneord og sted, løse billeder i billedarkivet, preview", motifs)
+
     def system_check():
         page.goto(BASE + "/admin/vaerktoejer/system")
         expect(page.locator(".sys-t").first).to_be_visible()

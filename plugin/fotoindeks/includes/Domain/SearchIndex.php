@@ -99,6 +99,19 @@ final class SearchIndex
     }
 
     /** Begivenheder: navn; serien som alias; type, sted, by, år, arrangør og deltagere som kontekst. */
+    public static function syncMotif(int $motifId): void
+    {
+        global $wpdb;
+        $m = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . Db::t('motifs') . ' WHERE id = %d', $motifId), ARRAY_A);
+        self::remove('motif', $motifId);
+        if (!$m || $m['deleted_at'] !== null) {
+            return;
+        }
+        $aliases = $wpdb->get_col($wpdb->prepare('SELECT alias FROM ' . Db::t('motif_aliases') . ' WHERE motif_id = %d', $motifId)) ?: [];
+        $tags = $wpdb->get_col($wpdb->prepare('SELECT t.name FROM ' . Db::t('motif_tags') . ' x JOIN ' . Db::t('tags') . ' t ON t.id = x.tag_id WHERE x.motif_id = %d', $motifId)) ?: [];
+        self::insert('motif', $motifId, [$m['name']], $aliases, array_merge($tags, [(string) (Motifs::TYPES[$m['motif_type']] ?? ''), (string) $m['place']]));
+    }
+
     public static function syncEvent(int $eventId): void
     {
         global $wpdb;

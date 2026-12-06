@@ -132,7 +132,7 @@ export function formDialog(title: string, body: string, confirmLabel: string, on
   });
 }
 
-const TYPE_LABEL: Record<LookupHit['type'], string> = { person: 'person', band: 'band', organization: 'organisation', event: 'begivenhed', archive_link: 'arkivlink' };
+const TYPE_LABEL: Record<LookupHit['type'], string> = { person: 'person', band: 'band', organization: 'organisation', event: 'begivenhed', archive_link: 'arkivlink', motif: 'motiv' };
 
 export interface Picked { uid?: string; name: string; type: LookupHit['type'] }
 
